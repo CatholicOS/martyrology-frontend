@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
-import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { useLocale, useTranslations } from "next-intl";
-import type { CircleMarker, Map as LeafletMap, Marker, MarkerClusterGroup } from "leaflet";
+import type { CircleMarker, FeatureGroup, Map as LeafletMap } from "leaflet";
+import type { MarkerCluster, MarkerClusterGroup } from "leaflet.markercluster";
 import { dayPath } from "@/lib/calendar";
 import { describeError } from "@/lib/describe-error";
 import { getPathname } from "@/i18n/navigation";
@@ -28,6 +28,9 @@ interface Props {
 type MapT = ReturnType<typeof useTranslations<"Map">>;
 type Leaflet = typeof import("leaflet");
 type PlacedMarker = CircleMarker & { entryKey?: string };
+// markercluster 2.0's types extend Leaflet 2.0's FeatureGroup; with Leaflet 1.9's types the
+// inherited methods are lost, so they come from @types/leaflet's FeatureGroup.
+type ClusterGroup = MarkerClusterGroup<PlacedMarker> & FeatureGroup<PlacedMarker>;
 
 const MARKER = { color: "#7f1d1d", fillColor: "#b91c1c", radius: 6, weight: 2, fillOpacity: 0.85 };
 // A possible site of a place whose site is disputed (Emmaus): hollow and dashed, the same red.
@@ -121,7 +124,7 @@ function clusterPopup(entries: MapEntry[], t: MapT, onPick: (key: string) => voi
  * cluster splits as one zooms; one that cannot — its eulogies share one point (Rome holds
  * hundreds; Kayseri and Caesarea of Cappadocia are two items at one point), or the map is at
  * its deepest zoom (Rieti and Sabina, 29 m apart) — hands its eulogies to the sidebar instead. Leaflet needs `window`,
- * so it loads in the browser; markercluster extends the global `L`, so that is set first.
+ * so it and markercluster load in the browser.
  */
 export default function EulogyMap({ entries, edition, selected, onSelect, onPlace }: Props) {
   const t = useTranslations("Map");
@@ -131,7 +134,7 @@ export default function EulogyMap({ entries, edition, selected, onSelect, onPlac
   const tRolesRef = useRef(tRoles);
   const localeRef = useRef(locale);
   const el = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState<{ L: Leaflet; map: LeafletMap; group: MarkerClusterGroup } | null>(null);
+  const [ready, setReady] = useState<{ L: Leaflet; map: LeafletMap; group: ClusterGroup } | null>(null);
   const [failed, setFailed] = useState(false);
   const markers = useRef(new Map<string, { marker: PlacedMarker; entry: MapEntry }>());
   const editionRef = useRef(edition);
@@ -151,10 +154,10 @@ export default function EulogyMap({ entries, edition, selected, onSelect, onPlac
     let cancelled = false;
     (async () => {
       let L: Leaflet;
+      let Group: typeof MarkerClusterGroup;
       try {
         L = (await import("leaflet")).default;
-        (window as unknown as { L: Leaflet }).L = L;
-        await import("leaflet.markercluster");
+        Group = (await import("leaflet.markercluster")).MarkerClusterGroup;
       } catch (err) {
         console.error(`map: Leaflet: ${describeError(err)}`);
         if (!cancelled) setFailed(true);
@@ -165,14 +168,12 @@ export default function EulogyMap({ entries, edition, selected, onSelect, onPlac
       map.setView([30, 10], 2);
       // Esri World Street Map, as PlaceMap: English labels, keyless.
       L.tileLayer(ESRI_STREET_TILES, { maxZoom: 18, attribution: ESRI_ATTRIBUTION }).addTo(map);
-      // No chunkedLoading: markercluster 1.5.3's chunked addLayers keeps adding a superseded set
+      // No chunkedLoading: markercluster 1.5.3's chunked addLayers kept adding a superseded set
       // of markers after clearLayers.
-      const group = L.markerClusterGroup({ zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false });
+      const group = new Group<PlacedMarker>({ zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false }) as ClusterGroup;
       const mapRef = map;
       group.on("clusterclick", (ev) => {
-        const cluster = (ev as unknown as {
-          layer: { getAllChildMarkers(): PlacedMarker[]; zoomToBounds(): void; spiderfy(): void };
-        }).layer;
+        const cluster = ev.layer as MarkerCluster<PlacedMarker>;
         const children = cluster.getAllChildMarkers();
         const first = children[0].getLatLng();
         const onePoint = children.every((m) => m.getLatLng().equals(first));
@@ -236,8 +237,7 @@ export default function EulogyMap({ entries, edition, selected, onSelect, onPlac
     const hit = markers.current.get(selected.key);
     if (!hit) return;
     const { L, map, group } = ready;
-    // Typed for Marker only; markercluster walks any layer's __parent the same way.
-    const shown: unknown = group.getVisibleParent(hit.marker as unknown as Marker);
+    const shown = group.getVisibleParent(hit.marker);
     if (shown === hit.marker) {
       hit.marker.openPopup();
       return;

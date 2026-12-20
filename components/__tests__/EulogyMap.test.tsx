@@ -55,7 +55,10 @@ vi.mock("leaflet", () => {
   const L = { map, tileLayer, circleMarker, markerClusterGroup, popup };
   return { default: L, ...L };
 });
-vi.mock("leaflet.markercluster", () => ({}));
+vi.mock("leaflet.markercluster", async () => {
+  const { markerClusterGroup } = (await import("leaflet")) as unknown as { markerClusterGroup: (o: Record<string, unknown>) => unknown };
+  return { MarkerClusterGroup: function MarkerClusterGroup(opts: Record<string, unknown>) { return markerClusterGroup(opts); } };
+});
 
 const e = (id: string, qid: string, coords: [number, number]): MapEntry => ({
   id, key: `${id}@${qid}`, roles: [{ role: "death" }], subject: `Subject ${id}`, editionSubject: `Subject ${id}`, day: { mm: 1, dd: 2 }, entry: 1, qid, la: "Romæ", label: "Rome", labelLang: "en", labelEn: "Rome", country: "IT", coords, typology: "dies_natalis",
@@ -78,7 +81,7 @@ describe("EulogyMap", () => {
     const { unmount } = render(<EulogyMap entries={entries} edition="mr_2004" selected={null} onSelect={vi.fn()} onPlace={vi.fn()} />);
     await waitFor(() => expect(groups[0]?.layers).toHaveLength(3));
     expect(groups[0].opts).toMatchObject({ zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false });
-    // Chunked loading keeps adding a superseded set after clearLayers (markercluster 1.5.3).
+    // Chunked loading keeps adding a superseded set after clearLayers (markercluster 1.5.3; not retried on 2.0).
     expect(groups[0].opts.chunkedLoading).toBeFalsy();
     expect(fitBounds).toHaveBeenCalled();
     unmount();
