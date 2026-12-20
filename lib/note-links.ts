@@ -6,6 +6,20 @@ const ID_RE = /\bmr:\d{4}-[a-z]+(?:-[a-z]+)*|(?<![\p{L}\p{N}_])Q[1-9]\d*(?![\p{L
 const LATIN_2004 = "martyrologium_romanum_2004";
 
 /**
+ * The day page that prints a registry ID, with `#<id>` so the reader finds it there; null for an ID the registry
+ * does not know. A deprecated ID opens in the edition it is attested in; a current one in `edition` when that is
+ * a 2004 one, else in the 2004 Latin.
+ */
+export function eulogyPath(id: string, snap: RegistrySnapshot = getSnapshot(), edition: string = LATIN_2004): string | null {
+  const e = Object.hasOwn(snap, id) ? snap[id] : undefined;
+  if (!e) return null;
+  const target = e.deprecated ? (e.attested_in ?? LATIN_2004) : edition.startsWith(LATIN_2004) ? edition : LATIN_2004;
+  return `/read/${encodeURIComponent(target)}/${id.slice(3, 5)}/${id.slice(5, 7)}#${id}`;
+}
+
+export const isExternal = (href: string) => href.startsWith("https://");
+
+/**
  * Split a curator's note into text and links: a Wikidata QID links to its item, and a registry ID to the
  * eulogy's day in an edition that prints it (`#<id>` makes the reader find it there). The
  * registry knows that for certain only of the 2004 family and of a deprecated ID's own edition:
@@ -13,8 +27,6 @@ const LATIN_2004 = "martyrologium_romanum_2004";
  * deprecated ID opens in the edition it is attested in. An ID the registry does not know stays
  * plain text.
  */
-export const isExternal = (href: string) => href.startsWith("https://");
-
 export function noteParts(text: string, edition: string, snap: RegistrySnapshot = getSnapshot()): TextPart[] {
   const parts: TextPart[] = [];
   let last = 0;
@@ -26,17 +38,10 @@ export function noteParts(text: string, edition: string, snap: RegistrySnapshot 
       last = m.index + id.length;
       continue;
     }
-    const e = snap[id];
-    if (!e) continue;
-    const target = e.deprecated
-      ? (e.attested_in ?? LATIN_2004)
-      : edition.startsWith(LATIN_2004)
-        ? edition
-        : LATIN_2004;
-    const mm = id.slice(3, 5);
-    const dd = id.slice(5, 7);
+    const href = eulogyPath(id, snap, edition);
+    if (!href) continue;
     if (m.index > last) parts.push({ text: text.slice(last, m.index) });
-    parts.push({ text: id, href: `/read/${encodeURIComponent(target)}/${mm}/${dd}#${id}` });
+    parts.push({ text: id, href });
     last = m.index + id.length;
   }
   if (last < text.length) parts.push({ text: text.slice(last) });
