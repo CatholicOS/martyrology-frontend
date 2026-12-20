@@ -122,6 +122,11 @@ a quarta com `scripts/lint_ids.py` antes de cunhar ou renomear um identificador:
 - **Nenhum identificador é reutilizado**, nem mesmo um obsoleto: um novo identificador que seria igual
   a um existente, atual ou obsoleto, toma outra forma.
 
+O script verifica o ditongo só quando se lhe indica o repositório martyrology-texts
+(`python3 scripts/lint_ids.py caminho/para/martyrology-texts`); sem ele, uma execução sem erros não diz
+nada sobre essa regra. A verificação *um santo, um slug* abrange os identificadores atuais cujo elogio
+está ligado a uma só pessoa, não os obsoletos.
+
 ## Identificadores obsoletos
 
 As edições mais antigas contêm elogios que o livro de 2004 não imprime, ou imprime em outro dia. Cada um

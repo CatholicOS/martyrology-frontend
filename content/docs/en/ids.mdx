@@ -116,6 +116,11 @@ with `scripts/lint_ids.py` before an identifier is minted or renamed:
 - **No identifier is reused**, not even a deprecated one: a new identifier that would equal an
   existing one, current or deprecated, takes another form.
 
+The script checks the diphthong only when it is given the martyrology-texts repository
+(`python3 scripts/lint_ids.py path/to/martyrology-texts`); without it, a clean run says nothing about
+that rule. The *one saint, one slug* check covers current identifiers whose eulogy is linked to a
+single person, not deprecated ones.
+
 ## Deprecated IDs
 
 Older editions contain eulogies that the 2004 book does not print, or prints on another day. Each has

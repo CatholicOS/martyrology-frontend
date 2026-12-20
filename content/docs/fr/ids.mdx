@@ -124,6 +124,11 @@ et la quatrième avec `scripts/lint_ids.py` avant de créer ou de renommer un id
 - **Aucun identifiant n’est réutilisé**, pas même un identifiant obsolète : un nouvel identifiant qui
   serait égal à un identifiant existant, actuel ou obsolète, prend une autre forme.
 
+Le script ne vérifie la diphtongue que si on lui indique le dépôt martyrology-texts
+(`python3 scripts/lint_ids.py chemin/vers/martyrology-texts`) ; sans lui, une exécution sans erreur ne
+dit rien de cette règle. La vérification *un saint, un slug* porte sur les identifiants actuels dont
+l’éloge est lié à une seule personne, non sur les identifiants obsolètes.
+
 ## Identifiants obsolètes
 
 Les éditions anciennes contiennent des éloges que le livre de 2004 n’imprime pas, ou imprime à un autre

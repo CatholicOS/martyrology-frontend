@@ -123,6 +123,11 @@ mit `scripts/lint_ids.py`, bevor eine Kennung vergeben oder umbenannt wird:
 - **Keine Kennung wird wiederverwendet**, auch keine veraltete: Eine neue Kennung, die einer
   bestehenden gleich wäre, ob aktuell oder veraltet, erhält eine andere Form.
 
+Den Diphthong prüft das Skript nur, wenn man ihm das Repository martyrology-texts angibt
+(`python3 scripts/lint_ids.py pfad/zu/martyrology-texts`); ohne es sagt ein fehlerfreier Lauf nichts
+über diese Regel. Die Prüfung *ein Heiliger, ein Slug* erfasst die aktuellen Kennungen, deren Elogium
+mit einer einzigen Person verknüpft ist, nicht die veralteten.
+
 ## Veraltete IDs
 
 Ältere Ausgaben enthalten Elogien, die das Buch von 2004 nicht oder an einem anderen Tag druckt. Jedes

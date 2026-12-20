@@ -120,6 +120,11 @@ la quarta con `scripts/lint_ids.py` prima di coniare o rinominare un identificat
 - **Nessun identificatore si riutilizza**, nemmeno uno deprecato: un nuovo identificatore che sarebbe
   uguale a uno esistente, attuale o deprecato, prende un’altra forma.
 
+Lo script controlla il dittongo solo se gli si indica il repository martyrology-texts
+(`python3 scripts/lint_ids.py percorso/di/martyrology-texts`); senza, un esito senza errori non dice
+nulla di quella regola. Il controllo *un santo, uno slug* riguarda gli identificatori correnti il cui
+elogio è collegato a una sola persona, non quelli deprecati.
+
 ## Identificatori deprecati
 
 Le edizioni più antiche contengono elogi che il libro del 2004 non stampa, o stampa in un altro giorno.
