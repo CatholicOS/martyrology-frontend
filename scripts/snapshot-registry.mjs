@@ -200,12 +200,15 @@ export function buildPlaces(placesDoc, gazetteerDoc, typologyDoc, coords, labels
  * @returns {[number, number] | null}
  */
 export function parseWktPoint(wkt) {
-  const m = /^Point\((-?[\d.]+) (-?[\d.]+)\)$/.exec(wkt);
+  // Blazegraph (WDQS v1) writes Point(…); QLever (WDQS v2) writes POINT(…), to 6 decimals.
+  const m = /^Point\((-?[\d.]+) (-?[\d.]+)\)$/i.exec(wkt);
   return m ? [Number(m[2]), Number(m[1])] : null;
 }
 
-const SPARQL = "https://query.wikidata.org/sparql";
-/** Declared in every query: the Blazegraph endpoint predefines them, QLever's (WDQS v2) does not. */
+// WDQS v2 (QLever), live since 23 November 2026; v1 (https://query.wikidata.org/sparql) stays
+// until 30 June 2027. WDQS_ENDPOINT overrides it.
+const SPARQL = process.env.WDQS_ENDPOINT || "https://query-next.wikidata.org/sparql";
+/** Declared in every query, so a query runs unchanged on either backend (v1 Blazegraph, v2 QLever). */
 export const PREFIXES = [
   "PREFIX wd: <http://www.wikidata.org/entity/>",
   "PREFIX wdt: <http://www.wikidata.org/prop/direct/>",

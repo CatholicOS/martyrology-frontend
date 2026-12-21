@@ -238,6 +238,10 @@ describe("parseWktPoint", () => {
     expect(parseWktPoint("Point(12.4825 41.8931)")).toEqual([41.8931, 12.4825]);
     expect(parseWktPoint("Point(-0.1275 51.507222222)")).toEqual([51.507222222, -0.1275]);
   });
+  it("reads WDQS v2's (QLever's) POINT(lon lat) the same", () => {
+    expect(parseWktPoint("POINT(5.793060 50.872500)")).toEqual([50.8725, 5.79306]);
+    expect(parseWktPoint("POINT(-0.127500 51.507222)")).toEqual([51.507222, -0.1275]);
+  });
   it("rejects anything else", () => {
     expect(parseWktPoint("<http://www.wikidata.org/entity/Q405> Point(1 2)")).toBeNull();
     expect(parseWktPoint("garbage")).toBeNull();
