@@ -93,5 +93,7 @@ describe("Scalar's Italian", () => {
     const enPaths = flat(scalarEn);
     const unknown = Object.keys(flat(it_)).filter((k) => typeof enPaths[k] !== "string");
     expect(unknown).toEqual([]);
-  });
+    // en.js imports @scalar/blocks, a large module graph that Vite transforms on first import:
+    // about 1.5 s alone, but past the 5 s default while every other test file loads at once.
+  }, 30_000);
 });
