@@ -92,6 +92,10 @@ npm run import-changeset -- ../crmedr/data/gazetteer_review.json gazetteer-revie
 # index no longer lists them.
 npm run import-changeset -- ../crmedr/data/person_items_review.json persons-review --by-month
 npm run import-changeset -- ../crmedr/data/person_items_review.json persons-review --by-month --except-months 01,02
+# Since 2026-12-21 every month is off /review: the open person cards are on the
+# private subjects change-sets (crmedr-subjects-MM.json, in CHANGESETS_DIR), with
+# Jev's suggestions. To keep it so, exclude them all:
+npm run import-changeset -- ../crmedr/data/person_items_review.json persons-review --by-month --except-months 01,02,03,04,05,06,07,08,09,10,11,12
 
 # Bundle crmedr's mentions review (add_mention / set_span / remove_mention, the
 # eulogy markup's doubtful and unmatched marks) one month at a time into a

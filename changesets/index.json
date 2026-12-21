@@ -1,14 +1,3 @@
 {
- "changesets": [
-  "persons-review-03.json",
-  "persons-review-04.json",
-  "persons-review-05.json",
-  "persons-review-06.json",
-  "persons-review-07.json",
-  "persons-review-08.json",
-  "persons-review-09.json",
-  "persons-review-10.json",
-  "persons-review-11.json",
-  "persons-review-12.json"
- ]
+ "changesets": []
 }
