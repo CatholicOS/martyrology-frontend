@@ -2046,6 +2046,9 @@
       "martyrologium_romanum_2004_it_IT": "Translation error: \"in Borgogna\" (Burgundy) where the Latin has \"in Sabaudia\" (Savoy)."
     }
   },
+  "mr:0626-ioannes-et-paulus": {
+    "note": "To be decided: martyrs or not? The 1749 and 1914 editions commemorate John and Paul as martyrs, brothers in the household of Constantia, beheaded under Julian the Apostate, as their Passio tells. The 2004 edition commemorates them only as the saints to whose name the basilica on the Caelian is dedicated, in the titulus of Pammachius: it neither calls them martyrs nor tells their death. Their Passio is held to be legendary, yet their cult at Rome is ancient: their names stand among the martyrs of the Roman Canon. Does the 2004 edition only set the legend aside, or leave their martyrdom open? Until this is settled, the registry follows the 2004 text and does not count them among groups of martyrs."
+  },
   "mr:0626-vigilius-tridenti": {
     "editions": {
       "martyrologium_romanum_2004_en_unofficial": "Translation error: \"distinguished instruction\" where the Latin has \"institutiónis insígnibus\" (the insignia of his office)."
@@ -2553,6 +2556,9 @@
       "martyrologium_romanum_2004": "Asterisked here (entry 6*); the Italian (CEI) edition prints the entry without an asterisk.",
       "martyrologium_romanum_2004_it_IT": "Printed here without an asterisk; the Latin editio altera prints the entry with one (6*)."
     }
+  },
+  "mr:0730-maria-a-iesu-sacramentato": {
+    "note": "María de Jesús Sacramentado Venegas, blessed in the 2004 editions, had been canonized on 21 May 2000, with Cristóbal Magallanes and companions (mr:0521-christophorus-magallanes-et-socii), whom the 2004 editions style saints, and José María de Yermo y Parres (mr:0920-iosephus-maria-de-yermo-y-parres), whom the Latin styles a saint (the Italian and English, blessed)."
   },
   "mr:0731-ignatius-de-loyola": {
     "editions": {
