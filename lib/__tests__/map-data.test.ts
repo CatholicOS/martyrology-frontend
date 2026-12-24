@@ -243,6 +243,17 @@ describe("mapEntries: a place printed only in the Italian (crmedr #310)", () => 
     expect(roles("martyrologium_romanum_2004_it_IT")).toEqual(["birth", "burial"]);
   });
 
+  it("keeps the Italian form of a place printed both ways in the Italian edition alone", () => {
+    const both: PlacesSnapshot = { places: only.places, eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [
+      { place: "Q7", la: "Fictocastri", it: "A Fittocastro", roles: [{ role: "birth" }] },
+    ] } } };
+    const entry = (edition: string) => mapEntries(gerard, both, "en", undefined, edition).entries[0];
+    expect([entry("martyrologium_romanum_2004_it_IT").it, matchesQuery(entry("martyrologium_romanum_2004_it_IT"), "fittocastro")])
+      .toEqual(["A Fittocastro", true]);
+    expect([entry("martyrologium_romanum_2004").it, matchesQuery(entry("martyrologium_romanum_2004"), "a fittocastro")])
+      .toEqual([undefined, false]);
+  });
+
   it("is not on the Latin edition's map", () => {
     const { entries, unmapped } = mapEntries(gerard, only, "en", undefined, "martyrologium_romanum_2004");
     expect(entries).toEqual([]);

@@ -3,7 +3,7 @@ import type { Locale } from "@/i18n/routing";
 import type { Day } from "@/lib/calendar";
 import { fold } from "@/lib/fold";
 import type { PlacesSnapshot } from "@/lib/places";
-import { placeLabel, placeLabelLang, printedIn, rolesIn } from "@/lib/places-index";
+import { placeLabel, placeLabelLang, printedIn, printsItalian, rolesIn } from "@/lib/places-index";
 import { PLACE_ROLES } from "@/lib/body-places";
 import type { CatalogEntryOut, MentionRole } from "@/lib/types";
 
@@ -102,7 +102,9 @@ export function mapEntries(
         day: { mm: Number(m[1]), dd: Number(m[2]) },
         entry: c.entry ?? null,
         qid: pa.place,
-        ...(pa.la !== undefined ? { la: pa.la } : { it: pa.it }),
+        // The Latin form where there is one; the Italian too in the Italian edition, which prints it.
+        ...(pa.la !== undefined ? { la: pa.la } : {}),
+        ...(pa.it !== undefined && (pa.la === undefined || printsItalian(edition)) ? { it: pa.it } : {}),
         label: placeLabel(place, pa.place, locale),
         labelLang: placeLabelLang(place, locale),
         labelEn: place.label,

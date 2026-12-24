@@ -97,6 +97,11 @@ export function printedIn(pa: { la?: string }, edition: string): boolean {
   return pa.la !== undefined || PRINTED_FORM[edition] === "it";
 }
 
+/** Whether the edition prints the Italian forms of its places (the Italian 2004). */
+export function printsItalian(edition: string): boolean {
+  return PRINTED_FORM[edition] === "it";
+}
+
 /** The roles the edition states for the place: the Italian adds those of its places printed only in it. */
 export function rolesIn(pa: { roles: MentionRole[]; rolesIt?: MentionRole[] }, edition: string): MentionRole[] {
   return PRINTED_FORM[edition] === "it" && pa.rolesIt?.length ? [...pa.roles, ...pa.rolesIt] : pa.roles;
