@@ -89,6 +89,24 @@ const PRINTED_FORM: Record<string, "la" | "it"> = {
   martyrologium_romanum_2004_it_IT: "it",
 };
 
+/**
+ * Whether the edition prints the eulogy's place: a place printed only in the Italian (no `la`) is in the
+ * Italian edition's text alone, any other in every edition's.
+ */
+export function printedIn(pa: { la?: string }, edition: string): boolean {
+  return pa.la !== undefined || PRINTED_FORM[edition] === "it";
+}
+
+/** Whether the edition prints the Italian forms of its places (the Italian 2004). */
+export function printsItalian(edition: string): boolean {
+  return PRINTED_FORM[edition] === "it";
+}
+
+/** The roles the edition states for the place: the Italian adds those of its places printed only in it. */
+export function rolesIn(pa: { roles: MentionRole[]; rolesIt?: MentionRole[] }, edition: string): MentionRole[] {
+  return PRINTED_FORM[edition] === "it" && pa.rolesIt?.length ? [...pa.roles, ...pa.rolesIt] : pa.roles;
+}
+
 /** A place's heading: its label in the interface language, else in English, else the gazetteer's, else its QID. */
 export function placeLabel(place: PlaceInfo | PlaceSite, qid: string, locale: Locale): string {
   return place.labels?.[locale] || place.labels?.en || place.label || qid;
@@ -155,12 +173,13 @@ export function placesIndex(
     if (!m) continue;
     printed++;
     const ep = snap.eulogies[c.id];
-    const at = (ep?.places ?? []).filter((pa) => snap.places[pa.place]);
+    const at = (ep?.places ?? []).filter((pa) => snap.places[pa.place] && printedIn(pa, edition));
     if (!ep || at.length === 0) continue;
     placed++;
     for (const pa of at) {
-      for (const r of new Set(pa.roles.map((x) => x.role))) roleCount.set(r, (roleCount.get(r) ?? 0) + 1);
-      if (role && !pa.roles.some((x) => x.role === role)) continue;
+      const roles = rolesIn(pa, edition);
+      for (const r of new Set(roles.map((x) => x.role))) roleCount.set(r, (roleCount.get(r) ?? 0) + 1);
+      if (role && !roles.some((x) => x.role === role)) continue;
       const place = snap.places[pa.place];
       let p = byPlace.get(pa.place);
       if (!p) {
@@ -175,7 +194,7 @@ export function placesIndex(
         subject: c.subject ?? c.id,
         printed: (form && pa[form]) || null,
         typology: ep.typology,
-        roles: pa.roles,
+        roles,
       });
     }
   }

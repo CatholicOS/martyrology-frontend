@@ -258,3 +258,34 @@ describe("placesIndex: places and roles", () => {
     expect(idx.placed).toBe(1);
   });
 });
+
+describe("placesIndex: a place printed only in the Italian (crmedr #310)", () => {
+  const only: PlacesSnapshot = {
+    places: { Q7: { label: "Materdomini", country: "IT", coords: null }, Q8: { label: "Muro Lucano", country: "IT", coords: null } },
+    eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [
+      { place: "Q8", la: "Muri in Lucánia", roles: [{ role: "birth" }] },
+      { place: "Q7", it: "A Materdomini in Campania", roles: [{ role: "death" }] },
+    ] } },
+  };
+  const gerard = [cat("mr:1016-gerardus", "Sanctus Gerardus", "10-16")];
+  const heads = (edition: string) =>
+    placesIndex(gerard, only, edition, "en").letters.flatMap((l) => l.places.map((p) => [p.label, p.lines[0].printed]));
+
+  it("is listed in the Italian edition's index with its Italian form", () => {
+    expect(heads("martyrologium_romanum_2004_it_IT")).toEqual([["Materdomini", "A Materdomini in Campania"], ["Muro Lucano", null]]);
+  });
+
+  it("is not listed in the Latin edition's index", () => {
+    expect(heads("martyrologium_romanum_2004")).toEqual([["Muro Lucano", "Muri in Lucánia"]]);
+  });
+
+  it("adds an item's Italian-only roles in the Italian edition alone", () => {
+    const both: PlacesSnapshot = { places: { Q8: only.places.Q8 }, eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [
+      { place: "Q8", la: "Muri in Lucánia", it: "A Muro Lucano", roles: [{ role: "birth" }], rolesIt: [{ role: "burial" }] },
+    ] } } };
+    const roles = (edition: string) => placesIndex(gerard, both, edition, "en").letters[0].places[0].lines[0].roles.map((r) => r.role);
+    expect(roles("martyrologium_romanum_2004")).toEqual(["birth"]);
+    expect(roles("martyrologium_romanum_2004_it_IT")).toEqual(["birth", "burial"]);
+    expect(placesIndex(gerard, both, "martyrologium_romanum_2004", "en", "burial").letters).toEqual([]);
+  });
+});

@@ -26,13 +26,16 @@ export interface PlaceSite {
 
 /**
  * One place a eulogy names (QID), as the Latin 2004 and the Italian print it, with its roles in the
- * eulogy (crmedr's, in its order: whose, when the eulogy says).
+ * eulogy (crmedr's, in its order: whose, when the eulogy says). A place printed only in the Italian
+ * (crmedr #310) has `it` and no `la`.
  */
 export interface PlaceAt {
   place: string;
-  la: string;
+  la?: string;
   it?: string;
   roles: MentionRole[];
+  /** The roles only the Italian edition states (its places printed only in the Italian, crmedr #310). */
+  rolesIt?: MentionRole[];
 }
 
 /** A current eulogy's typology and the places it names that resolve to Wikidata, the opening place first. */

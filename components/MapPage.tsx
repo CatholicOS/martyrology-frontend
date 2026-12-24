@@ -119,8 +119,9 @@ export default function MapPage({ initialEdition }: { initialEdition: string | n
   // Subjects in the interface language (the reader's, else English, else Latin); the catalog's own if the registry lacks the ID.
   const mapped = useMemo(() => {
     const registry = getSnapshot();
-    return mapEntries(catalog, getPlaces(), locale as Locale, (id, own) => subjectFor(registry[id]?.subject, locale, own));
-  }, [catalog, locale]);
+    return mapEntries(catalog, getPlaces(), locale as Locale, (id, own) => subjectFor(registry[id]?.subject, locale, own),
+      edition ?? "");
+  }, [catalog, locale, edition]);
   // The map redraws thousands of markers: it follows the typing at its own pace.
   const deferred = useDeferredValue(filters);
   const filtered = useMemo(() => filterEntries(mapped.entries, deferred), [mapped, deferred]);

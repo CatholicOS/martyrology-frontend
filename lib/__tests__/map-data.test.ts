@@ -220,3 +220,43 @@ describe("mapEntries: places and roles", () => {
     expect(facetCounts(entries, all).roles).toEqual([["death", 1], ["birth", 1]]);
   });
 });
+
+describe("mapEntries: a place printed only in the Italian (crmedr #310)", () => {
+  const only: PlacesSnapshot = {
+    places: { Q7: { label: "Materdomini", country: "IT", coords: [40.8, 15.2] } },
+    eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [{ place: "Q7", it: "A Materdomini in Campania", roles: [{ role: "death" }] }] } },
+  };
+  const gerard = [cat("mr:1016-gerardus", "Sanctus Gerardus", "10-16")];
+
+  it("is on the Italian edition's map, with its Italian form", () => {
+    const { entries } = mapEntries(gerard, only, "en", undefined, "martyrologium_romanum_2004_it_IT");
+    expect(entries.map((e) => [e.la, e.it])).toEqual([[undefined, "A Materdomini in Campania"]]);
+    expect(matchesQuery(entries[0], "materdomini in camp")).toBe(true);
+  });
+
+  it("passes an item's Italian-only roles to the Italian edition's map alone", () => {
+    const both: PlacesSnapshot = { places: only.places, eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [
+      { place: "Q7", la: "Fictocastri", it: "A Fittocastro", roles: [{ role: "birth" }], rolesIt: [{ role: "burial" }] },
+    ] } } };
+    const roles = (edition: string) => mapEntries(gerard, both, "en", undefined, edition).entries[0].roles.map((r) => r.role);
+    expect(roles("martyrologium_romanum_2004")).toEqual(["birth"]);
+    expect(roles("martyrologium_romanum_2004_it_IT")).toEqual(["birth", "burial"]);
+  });
+
+  it("keeps the Italian form of a place printed both ways in the Italian edition alone", () => {
+    const both: PlacesSnapshot = { places: only.places, eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [
+      { place: "Q7", la: "Fictocastri", it: "A Fittocastro", roles: [{ role: "birth" }] },
+    ] } } };
+    const entry = (edition: string) => mapEntries(gerard, both, "en", undefined, edition).entries[0];
+    expect([entry("martyrologium_romanum_2004_it_IT").it, matchesQuery(entry("martyrologium_romanum_2004_it_IT"), "fittocastro")])
+      .toEqual(["A Fittocastro", true]);
+    expect([entry("martyrologium_romanum_2004").it, matchesQuery(entry("martyrologium_romanum_2004"), "a fittocastro")])
+      .toEqual([undefined, false]);
+  });
+
+  it("is not on the Latin edition's map", () => {
+    const { entries, unmapped } = mapEntries(gerard, only, "en", undefined, "martyrologium_romanum_2004");
+    expect(entries).toEqual([]);
+    expect(unmapped).toBe(1);
+  });
+});

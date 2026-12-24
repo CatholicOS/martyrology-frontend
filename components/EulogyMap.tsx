@@ -63,8 +63,9 @@ function popupFor(e: MapEntry, edition: string, t: MapT, tRoles: RolesT, locale:
     root.append(el("p", e.roles.map((r) => roleText(tRoles, r)).join(" · ")));
   }
   const place = el("p");
-  const printed = el("span", e.la);
-  printed.lang = "la";
+  // A place printed only in the Italian (crmedr #310) shows its Italian form.
+  const printed = el("span", e.la ?? e.it);
+  printed.lang = e.la !== undefined ? "la" : "it";
   place.append(printed, " · ");
   const wd = el("a", e.label);
   const wdLang = langOn(e.labelLang, locale);

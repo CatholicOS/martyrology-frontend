@@ -111,6 +111,15 @@ describe("EulogyMap", () => {
     expect(popup.querySelector('a[href^="https://www.wikidata.org/"]')!.getAttribute("lang")).toBe("en");
   });
 
+  it("the popup marks a place printed only in the Italian as Italian (crmedr #310)", async () => {
+    const materdomini: MapEntry = { ...e("mr:1016-gerardus", "Q2387428", [40.8, 15.2]), la: undefined, it: "A Materdomini in Campania" };
+    render(<EulogyMap entries={[materdomini]} edition="mr_2004_it" selected={null} onSelect={vi.fn()} onPlace={vi.fn()} />);
+    await waitFor(() => expect(groups[0]?.layers).toHaveLength(1));
+    const popup = popupOf(groups[0].layers[0]);
+    expect(popup.querySelector('[lang="it"]')!.textContent).toBe("A Materdomini in Campania");
+    expect(popup.querySelector('[lang="la"]')).toBeNull();
+  });
+
   it("a place whose site is disputed gets a hollow marker at each possible site, named in its popup", async () => {
     const onSelect = vi.fn();
     const onPlace = vi.fn();

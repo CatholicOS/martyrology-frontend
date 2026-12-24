@@ -87,32 +87,51 @@ export function buildNotes(registry) {
 }
 
 /**
- * @typedef {{role: string, la: string, it?: string, source?: string, person?: string, n?: number}} StatedPlace
+ * @typedef {{role: string, la?: string, it?: string, source?: string, person?: string, n?: number}} StatedPlace
  * @typedef {{wikidata?: string|null, label?: string, country?: string|null, countries?: string[], sites?: string[], status: string}} GazetteerPlace
  */
 
 /**
  * A eulogy's stated places that the gazetteer resolves to a Wikidata item: one per item, in the
  * order crmedr states them (the opening place first), its first printed forms, and every stated
- * role on it, with whose role it is when the eulogy says.
+ * role on it, with whose role it is when the eulogy says. A place printed only in the Italian (no `la`,
+ * crmedr #310) is the Italian edition's alone: an item stated both ways takes its Latin form from any
+ * Latin statement, and the roles only its Italian-only statements give go in `rolesIt`.
  * A phrase crmedr resolves per eulogy (data/gazetteer_scoped.json) is keyed "<phrase>@<eulogy ID>";
- * its per-eulogy entry wins over a plain one (crmedr gazetteer_text.lookup).
+ * its per-eulogy entry wins over a plain one (crmedr gazetteer_text.lookup). A place printed only in
+ * the Italian (no `la`, crmedr #310) is resolved by its Italian in the gazetteer's `places_it`.
  * @param {StatedPlace[]} stated
- * @param {Record<string, GazetteerPlace>} gazetteer
+ * @param {{places: Record<string, GazetteerPlace>, places_it?: Record<string, GazetteerPlace>}} gazetteerDoc
  * @param {string} eulogy the eulogy's ID
  */
-function resolvedPlaces(stated, gazetteer, eulogy) {
-  /** @type {Map<string, {place: string, la: string, it?: string, roles: {role: string, name?: string, n?: number}[], g: GazetteerPlace}>} */
+function resolvedPlaces(stated, gazetteerDoc, eulogy) {
+  /** @typedef {{role: string, name?: string, n?: number}} Role */
+  /** @type {Map<string, {place: string, la?: string, it?: string, roles: Role[], rolesIt: Role[], g: GazetteerPlace}>} */
   const out = new Map();
   for (const s of stated) {
-    const g = gazetteer[`${s.la}@${eulogy}`] ?? gazetteer[s.la];
+    const [gazetteer, phrase] = s.la !== undefined ? [gazetteerDoc.places, s.la] : [gazetteerDoc.places_it ?? {}, s.it];
+    const g = gazetteer[`${phrase}@${eulogy}`] ?? gazetteer[phrase ?? ""];
     if (!g?.wikidata) continue;
     const role = { role: s.role, ...(s.person ? { name: s.person } : {}), ...(s.person && s.n ? { n: s.n } : {}) };
-    const hit = out.get(g.wikidata);
     // Two printed forms of one place can state the same role: it is listed once.
     const same = (r) => r.role === role.role && r.name === role.name && r.n === role.n;
-    if (!hit) out.set(g.wikidata, { place: g.wikidata, la: s.la, ...(s.it ? { it: s.it } : {}), roles: [role], g });
-    else if (!hit.roles.some(same)) hit.roles.push(role);
+    const latin = s.la !== undefined;
+    let hit = out.get(g.wikidata);
+    if (!hit) {
+      hit = { place: g.wikidata, roles: [], rolesIt: [], g };
+      out.set(g.wikidata, hit);
+    }
+    if (latin && hit.la === undefined) {
+      // The first Latin statement: the roles so far were the Italian edition's alone.
+      hit.la = s.la;
+      hit.rolesIt = hit.roles;
+      hit.roles = [];
+    }
+    if (hit.it === undefined && s.it) hit.it = s.it;
+    if (latin || hit.la === undefined) {
+      if (!hit.roles.some(same)) hit.roles.push(role);
+      hit.rolesIt = hit.rolesIt.filter((r) => !same(r));
+    } else if (!hit.roles.some(same) && !hit.rolesIt.some(same)) hit.rolesIt.push(role);
   }
   return [...out.values()];
 }
@@ -120,14 +139,14 @@ function resolvedPlaces(stated, gazetteer, eulogy) {
 /**
  * The Wikidata items the eulogies' places resolve to, for the coordinates query.
  * @param {{places: Record<string, StatedPlace[]>}} placesDoc
- * @param {{places: Record<string, GazetteerPlace>}} gazetteerDoc
+ * @param {{places: Record<string, GazetteerPlace>, places_it?: Record<string, GazetteerPlace>}} gazetteerDoc
  * @returns {string[]}
  */
 export function resolvedQids(placesDoc, gazetteerDoc) {
   /** @type {Set<string>} */
   const qids = new Set();
   for (const [id, stated] of Object.entries(placesDoc.places)) {
-    for (const hit of resolvedPlaces(stated, gazetteerDoc.places, id)) {
+    for (const hit of resolvedPlaces(stated, gazetteerDoc, id)) {
       qids.add(hit.place);
       // A disputed place's possible sites: the map shows them, so their coordinates and labels are queried too.
       for (const site of hit.g.sites ?? []) qids.add(site);
@@ -143,7 +162,7 @@ export function resolvedQids(placesDoc, gazetteerDoc) {
  * label, its labels in the interface languages, modern country and coordinates (null when Wikidata
  * has none: the index lists the place, the map leaves it out).
  * @param {{places: Record<string, StatedPlace[]>}} placesDoc crmedr data/places.json (curated places included)
- * @param {{places: Record<string, GazetteerPlace>}} gazetteerDoc crmedr data/gazetteer.json
+ * @param {{places: Record<string, GazetteerPlace>, places_it?: Record<string, GazetteerPlace>}} gazetteerDoc crmedr data/gazetteer.json
  * @param {{typology: Record<string, string>}} typologyDoc crmedr data/typology.json
  * @param {Record<string, [number, number]>} coords [lat, lon] by QID
  * @param {Record<string, Record<string, string>>} [labels] Wikidata labels by QID, then language
@@ -159,10 +178,10 @@ export function buildPlaces(placesDoc, gazetteerDoc, typologyDoc, coords, labels
     const label = labels[qid][l] ?? labels[qid].mul;
     return label ? [[l, label]] : [];
   })) } : {});
-  /** @type {Record<string, {typology: string|null, places: {place: string, la: string, it?: string, roles: {role: string, name?: string, n?: number}[]}[]}>} */
+  /** @type {Record<string, {typology: string|null, places: {place: string, la?: string, it?: string, roles: {role: string, name?: string, n?: number}[], rolesIt?: {role: string, name?: string, n?: number}[]}[]}>} */
   const eulogies = {};
   for (const [id, stated] of Object.entries(placesDoc.places)) {
-    const hits = resolvedPlaces(stated, gazetteerDoc.places, id);
+    const hits = resolvedPlaces(stated, gazetteerDoc, id);
     if (hits.length === 0) continue;
     for (const hit of hits) {
       places[hit.place] ??= {
@@ -183,7 +202,13 @@ export function buildPlaces(placesDoc, gazetteerDoc, typologyDoc, coords, labels
     }
     eulogies[id] = {
       typology: typologyDoc.typology[id] ?? null,
-      places: hits.map((h) => ({ place: h.place, la: h.la, ...(h.it ? { it: h.it } : {}), roles: h.roles })),
+      places: hits.map((h) => ({
+        place: h.place,
+        ...(h.la !== undefined ? { la: h.la } : {}),
+        ...(h.it ? { it: h.it } : {}),
+        roles: h.roles,
+        ...(h.rolesIt.length ? { rolesIt: h.rolesIt } : {}),
+      })),
     };
   }
   // The names the Latin prints for a place ("Oświęcim seu Auschwitz"), for the index's cross-references.
