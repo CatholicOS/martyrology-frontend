@@ -3098,6 +3098,13 @@
       "martyrologium_romanum_2004_en_unofficial": "Translation error: \"rebuilt\" where the Latin has \"ædificávit\" (built)."
     }
   },
+  "mr:0905-teresia-calcuttae": {
+    "editions": {
+      "martyrologium_romanum_2004": "Error: \"ex Epíro nata\": she was born in Skopje (ancient Scupi, in Dardania; now North Macedonia), which was never part of Epirus. The Holy See's biography for her beatification (2003) and the booklet of her canonization (2016) both give Skopje. The Italian (CEI) edition reads \"nata in Albania\", taking Epirus for Albania: her family was Albanian, but she was not born there.",
+      "martyrologium_romanum_2004_it_IT": "Error: \"nata in Albania\": she was born in Skopje (now North Macedonia), not in Albania; her family was Albanian. The Latin has \"ex Epíro nata\" (born in Epirus), which is no closer: Skopje was never part of Epirus.",
+      "martyrologium_romanum_2004_en_unofficial": "Error: \"born in Epirus\": she was born in Skopje (ancient Scupi, in Dardania; now North Macedonia), which was never part of Epirus. The Latin has \"ex Epíro nata\"; the Italian (CEI) edition reads \"nata in Albania\"."
+    }
+  },
   "mr:0906-bega-cumbriae": {
     "editions": {
       "martyrologium_romanum_2004_en_unofficial": "Translation error: \"virgin and nun\" where the Latin has only \"moniális\" (nun)."
@@ -3384,7 +3391,7 @@
     }
   },
   "mr:0930-gregorius-illuminator": {
-    "note": "The cave is the Caves of Manē (Manēay ayrk‘) on Mount Sepuh (Q47530516), in the district of Daranali (Daranaghik‘, Q4155003) near Kemah (Q1023301) in the valley of the Western Euphrates (Karasu, Q1728989), Erzincan, Turkey; it lies far upstream of the confluence of the Karasu and the Murat (Q913193), so the Martyrology's \"confluence\" is loose. Agathangelos (History 4.13) has Gregory found \"on the mountain called the Caves of Mane, in the province of Daranalik\". Movses Khorenatsi (History of the Armenians II.91, tr. R. Bedrosian) names the mountain after Mani, a companion of Hripsime who lived there \"in some caves of the rocks\", and says \"It was in this cave that the blessed Gregory also resided\"; shepherds buried him there unrecognized, and his remains were later found by the ascetic Garnik, \"who brought them to the village of T'ordan\" (Tortan, Q10756769, the monastery of Surp Pırgiç on the mountain's western slope, a separate site). A. Manoukian (Fundamental Armenology 1 (9), 2019, pp. 170-171) identifies the hermitage with the Avag Monastery, \"also known among Armenians as 'Hankist Lousavorch‘i Vank‘' or 'Maneay Cave'\", and Armenian Wikipedia places the cave Manēay ayr beside the spring of the Great Illuminator Monastery (Q107324554) on the western slope of Mount Sepuh. The cave's exact position is not mapped."
+    "note": "The cave is the Caves of Manē (Manēay ayrk‘) on Mount Sepuh (Q47530516), in the district of Daranali (Daranaghik‘, Q4155003) near Kemah (Q1023301) in the valley of the Western Euphrates (Karasu, Q1728989), Erzincan, Turkey, upstream of the confluence of the Karasu and the Murat (Q913193): the Martyrology locates it only broadly. Agathangelos (History 4.13) has Gregory found \"on the mountain called the Caves of Mane, in the province of Daranalik\". Movses Khorenatsi (History of the Armenians II.91, tr. R. Bedrosian) names the mountain after Mani, a companion of Hripsime who lived there \"in some caves of the rocks\", and says \"It was in this cave that the blessed Gregory also resided\"; shepherds buried him there unrecognized, and his remains were later found by the ascetic Garnik, \"who brought them to the village of T'ordan\" (Tortan, Q10756769, the monastery of Surp Pırgiç on the mountain's western slope, a separate site). A. Manoukian (Fundamental Armenology 1 (9), 2019, pp. 170-171) identifies the hermitage with the Avag Monastery, \"also known among Armenians as 'Hankist Lousavorch‘i Vank‘' or 'Maneay Cave'\", and Armenian Wikipedia places the cave Manēay ayr beside the spring of the Great Illuminator Monastery (Q107324554) on the western slope of Mount Sepuh. The cave's exact position is not mapped."
   },
   "mr:1001-teresia-a-iesu-infante": {
     "editions": {
@@ -3535,9 +3542,7 @@
     }
   },
   "mr:1016-gerardus-maiella": {
-    "editions": {
-      "martyrologium_romanum_2004": "Source error: \"Muri in Lucánia\" (Muro Lucano, his birthplace); he died at Materdomini near Caposele in Campania."
-    }
+    "note": "Muro Lucano (Muri in Lucánia) is his birthplace; he died at Materdomini near Caposele in Campania, where he is buried. The heading with Muro is already in the earlier editions."
   },
   "mr:1017-florentius-arausionis": {
     "editions": {
