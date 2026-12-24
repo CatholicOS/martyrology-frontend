@@ -506,6 +506,23 @@ describe("buildPlaces: a place printed only in the Italian (crmedr #310)", () =>
     expect(resolvedQids(placesDoc, gazetteerDoc)).toEqual(["Q52613", "Q2387428"]);
   });
 
+  it("keeps the Latin form and the Latin roles of an item stated both ways, in either order", () => {
+    const g = {
+      places: { Fictocastri: { wikidata: "Q7", label: "F", country: "IT", status: "reviewed" } },
+      places_it: { "A Fittocastro": { wikidata: "Q7", label: "F", country: "IT", status: "reviewed" } },
+    };
+    const latin = { role: "birth", la: "Fictocastri", it: "A Fittocastro", source: "curated" };
+    const italian = { role: "burial", it: "A Fittocastro", source: "curated" };
+    const expected = [{ place: "Q7", la: "Fictocastri", it: "A Fittocastro", roles: [{ role: "birth" }], rolesIt: [{ role: "burial" }] }];
+    for (const stated of [[latin, italian], [italian, latin]]) {
+      const { eulogies } = buildPlaces({ places: { "mr:0101-x": stated } }, g, { typology: {} }, {});
+      expect(eulogies["mr:0101-x"].places).toEqual(expected);
+    }
+    // A role both ways is the Latin's.
+    const both = buildPlaces({ places: { "mr:0101-x": [{ ...italian, role: "birth" }, latin] } }, g, { typology: {} }, {});
+    expect(both.eulogies["mr:0101-x"].places).toEqual([{ place: "Q7", la: "Fictocastri", it: "A Fittocastro", roles: [{ role: "birth" }] }]);
+  });
+
   it("leaves it out when the gazetteer has no places_it", () => {
     const { eulogies } = buildPlaces(placesDoc, { places: gazetteerDoc.places }, { typology: {} }, {});
     expect(eulogies["mr:1016-gerardus"].places.map((p) => p.place)).toEqual(["Q52613"]);

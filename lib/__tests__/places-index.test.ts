@@ -278,4 +278,14 @@ describe("placesIndex: a place printed only in the Italian (crmedr #310)", () =>
   it("is not listed in the Latin edition's index", () => {
     expect(heads("martyrologium_romanum_2004")).toEqual([["Muro Lucano", "Muri in Lucánia"]]);
   });
+
+  it("adds an item's Italian-only roles in the Italian edition alone", () => {
+    const both: PlacesSnapshot = { places: { Q8: only.places.Q8 }, eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [
+      { place: "Q8", la: "Muri in Lucánia", it: "A Muro Lucano", roles: [{ role: "birth" }], rolesIt: [{ role: "burial" }] },
+    ] } } };
+    const roles = (edition: string) => placesIndex(gerard, both, edition, "en").letters[0].places[0].lines[0].roles.map((r) => r.role);
+    expect(roles("martyrologium_romanum_2004")).toEqual(["birth"]);
+    expect(roles("martyrologium_romanum_2004_it_IT")).toEqual(["birth", "burial"]);
+    expect(placesIndex(gerard, both, "martyrologium_romanum_2004", "en", "burial").letters).toEqual([]);
+  });
 });

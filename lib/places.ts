@@ -34,6 +34,8 @@ export interface PlaceAt {
   la?: string;
   it?: string;
   roles: MentionRole[];
+  /** The roles only the Italian edition states (its places printed only in the Italian, crmedr #310). */
+  rolesIt?: MentionRole[];
 }
 
 /** A current eulogy's typology and the places it names that resolve to Wikidata, the opening place first. */

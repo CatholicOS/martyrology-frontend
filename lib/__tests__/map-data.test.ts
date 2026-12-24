@@ -234,6 +234,15 @@ describe("mapEntries: a place printed only in the Italian (crmedr #310)", () => 
     expect(matchesQuery(entries[0], "materdomini in camp")).toBe(true);
   });
 
+  it("passes an item's Italian-only roles to the Italian edition's map alone", () => {
+    const both: PlacesSnapshot = { places: only.places, eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [
+      { place: "Q7", la: "Fictocastri", it: "A Fittocastro", roles: [{ role: "birth" }], rolesIt: [{ role: "burial" }] },
+    ] } } };
+    const roles = (edition: string) => mapEntries(gerard, both, "en", undefined, edition).entries[0].roles.map((r) => r.role);
+    expect(roles("martyrologium_romanum_2004")).toEqual(["birth"]);
+    expect(roles("martyrologium_romanum_2004_it_IT")).toEqual(["birth", "burial"]);
+  });
+
   it("is not on the Latin edition's map", () => {
     const { entries, unmapped } = mapEntries(gerard, only, "en", undefined, "martyrologium_romanum_2004");
     expect(entries).toEqual([]);

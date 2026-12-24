@@ -3,7 +3,7 @@ import type { Locale } from "@/i18n/routing";
 import type { Day } from "@/lib/calendar";
 import { fold } from "@/lib/fold";
 import type { PlacesSnapshot } from "@/lib/places";
-import { placeLabel, placeLabelLang, printedIn } from "@/lib/places-index";
+import { placeLabel, placeLabelLang, printedIn, rolesIn } from "@/lib/places-index";
 import { PLACE_ROLES } from "@/lib/body-places";
 import type { CatalogEntryOut, MentionRole } from "@/lib/types";
 
@@ -113,7 +113,7 @@ export function mapEntries(
           qid: s.place, label: placeLabel(s, s.place, locale), labelLang: placeLabelLang(s, locale), coords: s.coords,
         })) } : {}),
         typology: ep.typology,
-        roles: pa.roles,
+        roles: rolesIn(pa, edition),
       });
     }
   }
