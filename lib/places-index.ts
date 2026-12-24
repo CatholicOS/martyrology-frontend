@@ -89,6 +89,14 @@ const PRINTED_FORM: Record<string, "la" | "it"> = {
   martyrologium_romanum_2004_it_IT: "it",
 };
 
+/**
+ * Whether the edition prints the eulogy's place: a place printed only in the Italian (no `la`) is in the
+ * Italian edition's text alone, any other in every edition's.
+ */
+export function printedIn(pa: { la?: string }, edition: string): boolean {
+  return pa.la !== undefined || PRINTED_FORM[edition] === "it";
+}
+
 /** A place's heading: its label in the interface language, else in English, else the gazetteer's, else its QID. */
 export function placeLabel(place: PlaceInfo | PlaceSite, qid: string, locale: Locale): string {
   return place.labels?.[locale] || place.labels?.en || place.label || qid;
@@ -155,7 +163,7 @@ export function placesIndex(
     if (!m) continue;
     printed++;
     const ep = snap.eulogies[c.id];
-    const at = (ep?.places ?? []).filter((pa) => snap.places[pa.place]);
+    const at = (ep?.places ?? []).filter((pa) => snap.places[pa.place] && printedIn(pa, edition));
     if (!ep || at.length === 0) continue;
     placed++;
     for (const pa of at) {

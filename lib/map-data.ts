@@ -3,7 +3,7 @@ import type { Locale } from "@/i18n/routing";
 import type { Day } from "@/lib/calendar";
 import { fold } from "@/lib/fold";
 import type { PlacesSnapshot } from "@/lib/places";
-import { placeLabel, placeLabelLang } from "@/lib/places-index";
+import { placeLabel, placeLabelLang, printedIn } from "@/lib/places-index";
 import { PLACE_ROLES } from "@/lib/body-places";
 import type { CatalogEntryOut, MentionRole } from "@/lib/types";
 
@@ -20,7 +20,9 @@ export interface MapEntry {
   day: Day;
   entry: number | null;
   qid: string;
-  la: string;
+  /** The place as the Latin prints it; absent for a place printed only in the Italian, which has `it`. */
+  la?: string;
+  it?: string;
   /** The place's name in the interface language, else English (as the index of places heads it). */
   label: string;
   /** The label's language: the interface's, or English when it fell back; null when the label is the QID. */
@@ -70,6 +72,8 @@ export function mapEntries(
   locale: Locale,
   /** The subject to show for an eulogy (the interface language's); the catalog's own, else the ID, by default. */
   subjectOf: (id: string, catalogSubject: string) => string = (_id, s) => s,
+  /** The edition mapped: a place printed only in the Italian is on the Italian edition's map alone. */
+  edition = "",
 ): { entries: MapEntry[]; mapped: number; unmapped: number } {
   const entries: MapEntry[] = [];
   let unmapped = 0;
@@ -78,7 +82,7 @@ export function mapEntries(
     const m = c.present !== false ? /^(\d{2})-(\d{2})$/.exec(c.day_printed ?? "") : null;
     if (!m) continue;
     const ep = snap.eulogies[c.id];
-    const onMap = (ep?.places ?? []).flatMap((pa) => {
+    const onMap = (ep?.places ?? []).filter((pa) => printedIn(pa, edition)).flatMap((pa) => {
       const place = snap.places[pa.place];
       // A disputed place is shown at its possible sites, not at its own point (Emmaus's is one of them).
       const coords = place?.sites?.length ? place.sites[0].coords : place?.coords;
@@ -98,7 +102,7 @@ export function mapEntries(
         day: { mm: Number(m[1]), dd: Number(m[2]) },
         entry: c.entry ?? null,
         qid: pa.place,
-        la: pa.la,
+        ...(pa.la !== undefined ? { la: pa.la } : { it: pa.it }),
         label: placeLabel(place, pa.place, locale),
         labelLang: placeLabelLang(place, locale),
         labelEn: place.label,
@@ -123,7 +127,7 @@ export function mapEntries(
 export function matchesQuery(e: MapEntry, query: string): boolean {
   const q = fold(query.trim());
   if (!q) return true;
-  return [e.subject, e.editionSubject, e.id, e.la, e.label, e.labelEn].some((s) => fold(s).includes(q));
+  return [e.subject, e.editionSubject, e.id, e.la, e.it, e.label, e.labelEn].some((s) => s !== undefined && fold(s).includes(q));
 }
 
 const typologyKey = (e: MapEntry) => e.typology ?? NO_TYPOLOGY;

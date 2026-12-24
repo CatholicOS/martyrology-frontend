@@ -485,3 +485,29 @@ describe("buildEventDetails", () => {
     expect(buildEventDetails({ Q1: {} })).toEqual({ Q1: { label: {}, description: {}, start: null, end: null, place: null, wikipedia: {} } });
   });
 });
+
+describe("buildPlaces: a place printed only in the Italian (crmedr #310)", () => {
+  const placesDoc = { places: { "mr:1016-gerardus": [
+    { role: "birth", la: "Muri in Lucánia", source: "curated" },
+    { role: "death", it: "A Materdomini in Campania", source: "curated" },
+  ] } };
+  const gazetteerDoc = {
+    places: { "Muri in Lucánia": { wikidata: "Q52613", label: "Muro Lucano", country: "IT", status: "reviewed" } },
+    places_it: { "A Materdomini in Campania": { wikidata: "Q2387428", label: "Materdomini", country: "IT", status: "reviewed" } },
+  };
+
+  it("resolves it by its Italian in places_it, with no Latin form", () => {
+    const { places, eulogies } = buildPlaces(placesDoc, gazetteerDoc, { typology: {} }, {});
+    expect(eulogies["mr:1016-gerardus"].places).toEqual([
+      { place: "Q52613", la: "Muri in Lucánia", roles: [{ role: "birth" }] },
+      { place: "Q2387428", it: "A Materdomini in Campania", roles: [{ role: "death" }] },
+    ]);
+    expect(places.Q2387428).toMatchObject({ label: "Materdomini", country: "IT" });
+    expect(resolvedQids(placesDoc, gazetteerDoc)).toEqual(["Q52613", "Q2387428"]);
+  });
+
+  it("leaves it out when the gazetteer has no places_it", () => {
+    const { eulogies } = buildPlaces(placesDoc, { places: gazetteerDoc.places }, { typology: {} }, {});
+    expect(eulogies["mr:1016-gerardus"].places.map((p) => p.place)).toEqual(["Q52613"]);
+  });
+});

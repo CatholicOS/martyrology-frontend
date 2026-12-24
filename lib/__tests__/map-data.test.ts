@@ -220,3 +220,23 @@ describe("mapEntries: places and roles", () => {
     expect(facetCounts(entries, all).roles).toEqual([["death", 1], ["birth", 1]]);
   });
 });
+
+describe("mapEntries: a place printed only in the Italian (crmedr #310)", () => {
+  const only: PlacesSnapshot = {
+    places: { Q7: { label: "Materdomini", country: "IT", coords: [40.8, 15.2] } },
+    eulogies: { "mr:1016-gerardus": { typology: "dies_natalis", places: [{ place: "Q7", it: "A Materdomini in Campania", roles: [{ role: "death" }] }] } },
+  };
+  const gerard = [cat("mr:1016-gerardus", "Sanctus Gerardus", "10-16")];
+
+  it("is on the Italian edition's map, with its Italian form", () => {
+    const { entries } = mapEntries(gerard, only, "en", undefined, "martyrologium_romanum_2004_it_IT");
+    expect(entries.map((e) => [e.la, e.it])).toEqual([[undefined, "A Materdomini in Campania"]]);
+    expect(matchesQuery(entries[0], "materdomini in camp")).toBe(true);
+  });
+
+  it("is not on the Latin edition's map", () => {
+    const { entries, unmapped } = mapEntries(gerard, only, "en", undefined, "martyrologium_romanum_2004");
+    expect(entries).toEqual([]);
+    expect(unmapped).toBe(1);
+  });
+});
