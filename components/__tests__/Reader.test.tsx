@@ -641,6 +641,13 @@ describe("Reader, a link to a eulogy", () => {
   it.each([
     ["a key that scrolls", () => fireEvent.keyDown(document.body, { key: "PageDown" })],
     ["the page's scrollbar", () => fireEvent.pointerDown(document.documentElement)],
+    ["Space on a link", () => {
+      const link = document.createElement("a");
+      link.href = "#elsewhere";
+      document.body.append(link);
+      fireEvent.keyDown(link, { key: " " });
+      link.remove();
+    }],
   ])("leaves the view to a reader who moved it by %s before the late mark came", async (_, move) => {
     retryDay();
     const scrolled = recordScrolls();

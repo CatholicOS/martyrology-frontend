@@ -152,11 +152,11 @@ function isFormField(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || ["SELECT", "INPUT", "TEXTAREA"].includes(t.tagName));
 }
 
-/** The keys that scroll the page: Space only off a control, where it presses the control instead. */
+/** The keys that scroll the page: Space only off a control that it presses instead (a link lets it scroll). */
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 function scrollsPage(e: KeyboardEvent): boolean {
   if (isFormField(e.target)) return false;
-  if (e.key === " ") return !(e.target instanceof HTMLElement && e.target.closest("button, a, [role=button], [role=switch]"));
+  if (e.key === " ") return !(e.target instanceof HTMLElement && e.target.closest("button, [role=button], [role=switch]"));
   return SCROLL_KEYS.has(e.key);
 }
 
