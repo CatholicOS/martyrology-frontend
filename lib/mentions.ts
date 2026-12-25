@@ -50,13 +50,16 @@ export function mentionGroup(edition: string, eulogy: string, m: Mention): strin
 }
 
 /**
- * crmedr's person slug (persons_text.person_slug): the Latin name folded to ASCII (accents dropped, æ as ae, œ as oe),
- * lowercase, each run of other characters one hyphen, then "-n" for the nth person of a repeated name ("felix-2").
+ * crmedr's person slug (persons_text.person_slug): the Latin name folded to ASCII (accents dropped, æ as ae, œ as oe,
+ * a stroke letter NFKD keeps transliterated: ł as l, đ and ð as d), lowercase, each run of other characters one hyphen,
+ * then "-n" for the nth person of a repeated name ("felix-2").
  * A person's ID is their eulogy's ID, "/", and this slug: mr:0212-martyres-abitinenses/felix-2.
  */
+const SLUG_LETTERS: Record<string, string> = { ł: "l", ø: "o", đ: "d", ð: "d", ħ: "h", ŧ: "t", þ: "th", ß: "ss" };
+
 export function personSlug(name: string, n?: number | null): string {
   const folded = name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/æ/g, "ae").replace(/Æ/g, "Ae")
-    .replace(/œ/g, "oe").replace(/Œ/g, "Oe").toLowerCase();
+    .replace(/œ/g, "oe").replace(/Œ/g, "Oe").toLowerCase().replace(/[łøđðħŧþß]/g, (c) => SLUG_LETTERS[c]);
   const slug = (folded.match(/[a-z0-9]+/g) ?? []).join("-");
   return n == null || n === 1 ? slug : `${slug}-${n}`;
 }

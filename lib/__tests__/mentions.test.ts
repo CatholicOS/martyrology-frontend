@@ -211,6 +211,8 @@ describe("person IDs", () => {
     expect(personSlug("Ioanna Sailland d’Espinatz")).toBe("ioanna-sailland-d-espinatz");
     expect(personSlug("Petrus Hong Pyŏng-ju")).toBe("petrus-hong-pyong-ju");
     expect(personSlug("Cæcilia")).toBe("caecilia");
+    expect(personSlug("Anna Kukołowicz")).toBe("anna-kukolowicz");
+    expect(personSlug("Łucja Đurić")).toBe("lucja-duric");
   });
 
   it("gives a mark the ID of each person it names, and a place none", () => {
