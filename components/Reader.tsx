@@ -68,7 +68,12 @@ const PERSON_WAIT_MS = 1500;
 /** The eulogy (`#mr:…`), a person in it (`#mr:…/<person slug>`), curator's note (`#note-…`) or printed footnote (`#fn-…`) a link names in the address, if any. */
 function hashId(): string | null {
   if (typeof window === "undefined") return null;
-  const id = decodeURIComponent(window.location.hash.slice(1));
+  let id: string;
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    return null; // not percent-decodable: names nothing, so a person it replaced is let go
+  }
   return id.startsWith("mr:") || isNoteId(id) || isFootnoteId(id) ? id : null;
 }
 

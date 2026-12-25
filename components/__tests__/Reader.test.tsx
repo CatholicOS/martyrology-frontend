@@ -524,6 +524,14 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("shows the day when the address's hash cannot be decoded", async () => {
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#%E0%A4%A");
+    render1749();
+    expect(await screen.findByText("Romae passio sancti Modesti Sardi.")).toBeInTheDocument();
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    window.history.replaceState(null, "", "/");
+  });
+
   it("finds the eulogy named in the address when the page opens", async () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus");
     render1749();
