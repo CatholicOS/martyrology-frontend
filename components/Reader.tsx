@@ -84,8 +84,9 @@ function isNoteId(id: string): boolean {
 
 /**
  * Scroll to the eulogy, note or footnote and mark it briefly; false while it is not drawn yet. For a person,
- * scroll to their first mark in the eulogy, washing the eulogy; false while the mark is not drawn, unless
- * `settle` (the marks have had their time): then the eulogy alone.
+ * scroll to their first mark, washing the eulogy: in the eulogy's text, else anywhere on the page (its printed
+ * footnotes, the other column of a spread); false while no mark is drawn, unless `settle` (the marks have had
+ * their time): then the eulogy alone.
  */
 function reveal(root: HTMLElement, id: string, settle = false): boolean {
   const eulogyId = isPersonId(id) ? id.slice(0, id.indexOf("/")) : id;
@@ -93,8 +94,10 @@ function reveal(root: HTMLElement, id: string, settle = false): boolean {
     ? [...root.querySelectorAll<HTMLElement>("[id]")].find((n) => n.id === id)
     : [...root.querySelectorAll<HTMLElement>("[data-eulogy-id]")].find((n) => n.dataset.eulogyId === eulogyId);
   if (!el) return false;
+  const names = (n: HTMLElement) => n.dataset.person!.split(" ").includes(id);
   const mark = isPersonId(id)
-    ? [...el.querySelectorAll<HTMLElement>("[data-person]")].find((n) => n.dataset.person!.split(" ").includes(id))
+    ? [...el.querySelectorAll<HTMLElement>("[data-person]")].find(names)
+      ?? [...root.querySelectorAll<HTMLElement>("[data-person]")].find(names)
     : undefined;
   if (isPersonId(id) && !mark && !settle) return false;
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -177,7 +180,8 @@ export default function Reader({
     let live = true;
     const onHash = () => {
       const id = hashId();
-      if (live && id) setTarget({ id });
+      // An address that names nothing (Back past a link on the same day) lets go of the person it named.
+      if (live) setTarget(id ? { id } : (t) => (t && isPersonId(t.id) ? null : t));
     };
     if (!pendingTarget) queueMicrotask(onHash);
     window.addEventListener("hashchange", onHash);
@@ -253,16 +257,19 @@ export default function Reader({
     // A person whose marks never come (the edition does not name them) is found by their eulogy, once the
     // marks have had their time.
     let settled = false;
+    let settle: number | undefined;
     const watch = new MutationObserver(() => {
-      if (reveal(root, target.id, settled)) watch.disconnect();
+      if (!reveal(root, target.id, settled)) return;
+      watch.disconnect();
+      window.clearTimeout(settle); // found: the fallback must not scroll or take the focus again
     });
     watch.observe(root, { childList: true, subtree: true });
-    const settle = isPersonId(target.id)
-      ? window.setTimeout(() => {
-          settled = true;
-          if (reveal(root, target.id, true)) watch.disconnect();
-        }, PERSON_WAIT_MS)
-      : undefined;
+    if (isPersonId(target.id)) {
+      settle = window.setTimeout(() => {
+        settled = true;
+        if (reveal(root, target.id, true)) watch.disconnect();
+      }, PERSON_WAIT_MS);
+    }
     return () => {
       watch.disconnect();
       window.clearTimeout(settle);

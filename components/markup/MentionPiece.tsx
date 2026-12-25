@@ -34,7 +34,8 @@ function MentionPiece({ markup, mention, edition, first, children }: {
       data-person={persons.length ? persons.join(" ") : undefined}
       data-active={linked || mention.groups.some((g) => markup.active.includes(g)) ? "" : undefined}
       // A mark inside another (a place in a person's name, a person in a council's) lights with the outer mark too, in its tint.
-      data-within-active={within?.groups.some((g) => markup.active.includes(g)) ? "" : undefined}
+      data-within-active={within && (within.groups.some((g) => markup.active.includes(g))
+        || (markup.linked !== null && personIds(within).includes(markup.linked))) ? "" : undefined}
       className={`${styles.mention} ${TINT[tint(mention)]}${within ? ` ${WITHIN[tint(within)]}` : ""}`}
       onMouseEnter={(e) => markup.hoverStart(target, e.currentTarget)}
       onMouseLeave={() => markup.hoverEnd()}
