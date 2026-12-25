@@ -91,8 +91,9 @@ function isNoteId(id: string): boolean {
  * Scroll to the eulogy, note or footnote and mark it briefly; false while it is not drawn yet. For a person,
  * scroll to their first mark, washing the eulogy: in the eulogy's text, else anywhere on the page (its printed
  * footnotes, the other column of a spread); false while no mark is drawn, unless `settle` (the marks have had
- * their time): then the eulogy alone. Focus goes where the scroll does: to the eulogy, or to a mark outside it
- * (a footnote, the other column). With `lead` false (the reader has moved on since the link) neither the scroll
+ * their time): then the eulogy alone. Focus goes where the scroll does: to the eulogy, or, for a mark outside
+ * it, to what holds the mark (its printed footnote, the other column's eulogy), never to the mark itself, whose
+ * focus would light every person its words name. With `lead` false (the reader has moved on since the link) neither the scroll
  * nor the focus moves: the eulogy is only washed, and the person's marks are tinted all the same.
  */
 function reveal(root: HTMLElement, id: string, settle = false, lead = true): boolean {
@@ -110,8 +111,8 @@ function reveal(root: HTMLElement, id: string, settle = false, lead = true): boo
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (lead) (mark ?? el).scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
   if (lead) {
-    const to = mark && !el.contains(mark) ? mark : el;
-    if (to.tabIndex < 0) to.tabIndex = -1; // a mark's later piece, or a paragraph: focusable by script alone
+    const to = (mark && !el.contains(mark) ? mark.parentElement?.closest<HTMLElement>("[data-eulogy-id], li") : null) ?? el;
+    if (to.tabIndex < 0) to.tabIndex = -1; // a paragraph or a footnote: focusable by script alone
     to.focus({ preventScroll: true });
   }
   el.removeAttribute("data-found");
@@ -279,7 +280,11 @@ export default function Reader({
     let settled = false; // the marks have had their time
     let fellBack = false; // and the eulogy was found in their place
     let held = document.activeElement; // what had the focus when the link last moved it
-    const leads = () => document.activeElement === held || document.activeElement === document.body;
+    let moved = false; // the reader scrolled the page themselves
+    const onMove = () => { moved = true; };
+    const MOVES = ["wheel", "touchmove", "keydown"] as const; // keydown: arrows, Page Down, Space…
+    MOVES.forEach((t) => window.addEventListener(t, onMove, { passive: true }));
+    const leads = () => !moved && (document.activeElement === held || document.activeElement === document.body);
     let settle: number | undefined;
     const fallBack = () => {
       const lead = leads();
@@ -304,6 +309,7 @@ export default function Reader({
     return () => {
       watch.disconnect();
       window.clearTimeout(settle);
+      MOVES.forEach((t) => window.removeEventListener(t, onMove));
     };
   }, [target]);
 

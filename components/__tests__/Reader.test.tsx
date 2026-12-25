@@ -541,7 +541,8 @@ describe("Reader, a link to a eulogy", () => {
     const second = await screen.findByRole("button", { name: "alius Felix" });
     await waitFor(() => expect(scrolled).toContain(second.closest("[data-person]")));
     expect(second.closest("[data-person]")).toHaveAttribute("data-active");
-    expect(document.activeElement).toBe(second); // the focus goes where the scroll did, not to the eulogy
+    // The focus goes where the scroll did, to the footnote: not to the eulogy, nor to the mark (lighting its group).
+    expect(document.activeElement).toBe(second.closest("li"));
     expect(screen.getByRole("button", { name: "Felix" }).closest("[data-person]")).not.toHaveAttribute("data-active");
     const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
     await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"));
@@ -581,7 +582,7 @@ describe("Reader, a link to a eulogy", () => {
     const mark = await screen.findByRole("button", { name: "Romae" });
     await waitFor(() => expect(scrolled).toContain(mark));
     expect(scrolled.filter((n) => n === mark)).toHaveLength(1);
-    expect(document.activeElement).toBe(mark);
+    expect(document.activeElement).toBe(mark.parentElement?.closest("[data-eulogy-id]")); // the other column's eulogy
     stopRecording();
     window.history.replaceState(null, "", "/");
   });
@@ -600,6 +601,22 @@ describe("Reader, a link to a eulogy", () => {
     await waitFor(() => expect(mark.closest("[data-person]")).toHaveAttribute("data-active")); // tinted all the same
     expect(scrolled).not.toContain(mark);
     expect(document.activeElement).toBe(control);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("leaves the view to a reader who scrolled before the late mark came", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    fireEvent.wheel(window);
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(mark).toHaveAttribute("data-active"));
+    expect(scrolled).not.toContain(mark);
     stopRecording();
     window.history.replaceState(null, "", "/");
   });
