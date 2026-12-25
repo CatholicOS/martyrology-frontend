@@ -5,7 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import DayPage from "@/components/DayPage";
 import DayStatus from "@/components/DayStatus";
-import { MarkupProvider } from "@/components/markup/Markup";
+import { LinkedPerson, MarkupProvider } from "@/components/markup/Markup";
 import ReaderBar from "@/components/ReaderBar";
 import Spread from "@/components/Spread";
 import styles from "@/components/page.module.css";
@@ -57,7 +57,15 @@ export function __resetReaderState() {
 
 const FOUND_MS = 2400;
 
-/** The eulogy (`#mr:…`), curator's note (`#note-…`) or printed footnote (`#fn-…`) a link names in the address, if any. */
+/** A crmedr person ID (`mr:…/<person slug>`): the eulogy's ID, "/", the person's slug. */
+function isPersonId(id: string): boolean {
+  return id.startsWith("mr:") && id.includes("/");
+}
+
+/** How long a person link waits for the person's marks before it settles for their eulogy (a person not marked). */
+const PERSON_WAIT_MS = 1500;
+
+/** The eulogy (`#mr:…`), a person in it (`#mr:…/<person slug>`), curator's note (`#note-…`) or printed footnote (`#fn-…`) a link names in the address, if any. */
 function hashId(): string | null {
   if (typeof window === "undefined") return null;
   const id = decodeURIComponent(window.location.hash.slice(1));
@@ -74,14 +82,23 @@ function isNoteId(id: string): boolean {
   return id.startsWith("note-");
 }
 
-/** Scroll to the eulogy, note or footnote and mark it briefly; false while it is not drawn yet. */
-function reveal(root: HTMLElement, id: string): boolean {
+/**
+ * Scroll to the eulogy, note or footnote and mark it briefly; false while it is not drawn yet. For a person,
+ * scroll to their first mark in the eulogy, washing the eulogy; false while the mark is not drawn, unless
+ * `settle` (the marks have had their time): then the eulogy alone.
+ */
+function reveal(root: HTMLElement, id: string, settle = false): boolean {
+  const eulogyId = isPersonId(id) ? id.slice(0, id.indexOf("/")) : id;
   const el = isNoteId(id) || isFootnoteId(id)
     ? [...root.querySelectorAll<HTMLElement>("[id]")].find((n) => n.id === id)
-    : [...root.querySelectorAll<HTMLElement>("[data-eulogy-id]")].find((n) => n.dataset.eulogyId === id);
+    : [...root.querySelectorAll<HTMLElement>("[data-eulogy-id]")].find((n) => n.dataset.eulogyId === eulogyId);
   if (!el) return false;
+  const mark = isPersonId(id)
+    ? [...el.querySelectorAll<HTMLElement>("[data-person]")].find((n) => n.dataset.person!.split(" ").includes(id))
+    : undefined;
+  if (isPersonId(id) && !mark && !settle) return false;
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
+  (mark ?? el).scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
   el.tabIndex = -1;
   el.focus({ preventScroll: true });
   el.removeAttribute("data-found");
@@ -141,10 +158,14 @@ export default function Reader({
   // Whether the day on screen names anyone or anywhere (either column of a spread): the switch shows only then.
   const [named, setNamed] = useState(false);
 
-  // A link to a curator's note shows the IDs, which draws the notes, so the note can be found.
+  // A link to a curator's note shows the IDs, which draws the notes, so the note can be found; a link to a
+  // person turns the annotations on, which draws the person's marks.
   useEffect(() => {
     if (target && isNoteId(target.id)) setShowIds(true);
-  }, [target, setShowIds]);
+    if (target && isPersonId(target.id)) setMarkup(true);
+  }, [target, setShowIds, setMarkup]);
+  // The person the address names, whose marks stay tinted until another link is followed.
+  const linked = target && isPersonId(target.id) ? target.id : null;
 
   const navigated = useRef(false);
 
@@ -229,11 +250,23 @@ export default function Reader({
     const root = pages.current;
     if (!target || !root) return;
     if (reveal(root, target.id)) return;
+    // A person whose marks never come (the edition does not name them) is found by their eulogy, once the
+    // marks have had their time.
+    let settled = false;
     const watch = new MutationObserver(() => {
-      if (reveal(root, target.id)) watch.disconnect();
+      if (reveal(root, target.id, settled)) watch.disconnect();
     });
     watch.observe(root, { childList: true, subtree: true });
-    return () => watch.disconnect();
+    const settle = isPersonId(target.id)
+      ? window.setTimeout(() => {
+          settled = true;
+          if (reveal(root, target.id, true)) watch.disconnect();
+        }, PERSON_WAIT_MS)
+      : undefined;
+    return () => {
+      watch.disconnect();
+      window.clearTimeout(settle);
+    };
   }, [target]);
 
   const current = editions.find((e) => e.edition_id === edition);
@@ -339,6 +372,7 @@ export default function Reader({
           <span aria-hidden className={ARROW}>‹</span>
         </button>
         <div ref={pages} className="flex-1">
+          <LinkedPerson.Provider value={linked}>
           {withEdition ? (
             /* key resets both sheets' loading state for each pairing/day */
             <Spread
@@ -370,6 +404,7 @@ export default function Reader({
               markup={markup}
             />
           )}
+          </LinkedPerson.Provider>
         </div>
         <button type="button" id="reader-next" aria-label={t("nextDay")} data-strip="true" className={STRIP} onClick={() => go(nextDay(day), "next", "reader-next")}>
           <span aria-hidden className={ARROW}>›</span>

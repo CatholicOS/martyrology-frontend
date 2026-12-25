@@ -41,6 +41,7 @@ export const SITEMAP_ROUTES: Record<string, Paths | string> = {
   "/": () => ["/"],
   "/docs": () => [docHref()],
   "/e/[id]": "a redirect to the eulogy's day page, which is listed",
+  "/e/[id]/[person]": "a redirect to the person's eulogy on its day page, which is listed",
   "/docs/[page]": () => DOC_PAGES.map((p) => docHref(p.slug)),
   "/map": () => ["/map"],
   "/scalar": () => ["/scalar"],

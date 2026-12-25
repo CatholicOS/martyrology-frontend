@@ -8,7 +8,7 @@ vi.mock("@/lib/entities-client", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a> }));
 
-import { MarkupProvider } from "@/components/markup/Markup";
+import { LinkedPerson, MarkupProvider } from "@/components/markup/Markup";
 import EulogyText from "@/components/EulogyText";
 import PrintedFootnotes from "@/components/PrintedFootnotes";
 import { pageFootnotes } from "@/lib/footnotes";
@@ -137,5 +137,33 @@ describe("mentions in the reader's text", () => {
     expect(within_(dialog).getByText("the 2nd of this name in this eulogy")).toBeInTheDocument();
     expect(dialog.className).toMatch(/max-h-\[calc\(100dvh-1rem\)\] overflow-y-auto/);
     expect(dialog).toHaveAccessibleName("Frumentius Frumentius");
+  });
+
+  it("keeps the person a link names tinted, in every column, and only that person of their name", () => {
+    const la = "Fruméntii et alteríus Fruméntii.";
+    const it = "due mercanti entrambi di nome Frumenzio.";
+    const first: Mention = { kind: "person", where: "text", start: 0, end: 9, form: "Fruméntii", name: "Frumentius", qid: null };
+    const second: Mention = { ...first, start: 22, end: 31, n: 2 };
+    const both: Mention = { kind: "person", where: "text", start: 30, end: 39, form: "Frumenzio", name: "Frumentius", qid: null,
+      others: [{ name: "Frumentius", n: 2, qid: null }] };
+    const { container } = render(
+      <LinkedPerson.Provider value="mr:0323-x/frumentius-2">
+        {within(true, <>
+          <div data-side="a"><p><EulogyText text={la} id="mr:0323-x" edition="a" mentions={[first, second]} /></p></div>
+          <div data-side="b"><p><EulogyText text={it} id="mr:0323-x" edition="b" mentions={[both]} /></p></div>
+        </>, { a: "la", b: "it" })}
+      </LinkedPerson.Provider>,
+    );
+    const marks = (side: string) => [...container.querySelectorAll<HTMLElement>(`[data-side="${side}"] [data-mention]`)];
+    const active = (side: string) => marks(side).filter((p) => p.hasAttribute("data-active")).map((p) => p.dataset.mention);
+    expect(marks("a").map((p) => p.dataset.person)).toEqual(["mr:0323-x/frumentius", "mr:0323-x/frumentius-2"]);
+    expect(marks("b")[0].dataset.person).toBe("mr:0323-x/frumentius mr:0323-x/frumentius-2");
+    expect(active("a")).toEqual(["a|mr:0323-x|text|22"]);
+    expect(active("b")).toEqual(["b|mr:0323-x|text|30"]);
+    // Hovering another person tints them as well; the linked one stays tinted.
+    fireEvent.mouseEnter(marks("a")[0]);
+    expect(active("a")).toEqual(["a|mr:0323-x|text|0", "a|mr:0323-x|text|22"]);
+    fireEvent.mouseLeave(marks("a")[0]);
+    expect(active("a")).toEqual(["a|mr:0323-x|text|22"]);
   });
 });

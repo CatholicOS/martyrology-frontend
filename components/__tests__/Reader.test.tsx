@@ -514,6 +514,16 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("turns the annotations on for a person named in the address, and finds their eulogy when they are not marked", async () => {
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/modestus-sardus");
+    render1749();
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 3000 });
+    expect(window.localStorage.getItem("reader.markup")).toBe("1");
+    window.localStorage.removeItem("reader.markup");
+    window.history.replaceState(null, "", "/");
+  });
+
   it("finds the eulogy named in the address when the page opens", async () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus");
     render1749();

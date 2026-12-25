@@ -40,9 +40,14 @@ export interface MarkupApi {
   /** Pins the mention's popup, or unpins it when it is the one pinned. */
   pin(t: MarkupTarget, anchor: HTMLElement, keyboard: boolean): void;
   focus(groups: string[] | null): void;
+  /** The person a link names (/e/<person ID>, or a #<person ID> hash): their marks stay tinted. */
+  linked: string | null;
 }
 
 const Ctx = createContext<MarkupApi | null>(null);
+
+/** The crmedr person ID the address names (`#mr:…/<person slug>`), set by the reader; null when it names none. */
+export const LinkedPerson = createContext<string | null>(null);
 
 /** The markup's state, or null while "Annotations" is off (or outside the reader): then nothing is marked. */
 export function useMarkup(): MarkupApi | null {
@@ -66,6 +71,7 @@ export function MarkupProvider({ on, langs, page, children }: {
   const [open, setOpen] = useState<OpenPopup | null>(null);
   const [hovered, setHovered] = useState<string[] | null>(null);
   const [focused, setFocused] = useState<string[] | null>(null);
+  const linked = useContext(LinkedPerson);
   const [wasOn, setWasOn] = useState(on);
   const popupRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -143,7 +149,8 @@ export function MarkupProvider({ on, langs, page, children }: {
       else show({ target: t, anchor, pinned: true, keyboard });
     },
     focus: setFocused,
-  }), [open, hovered, focused, later, show, close]);
+    linked,
+  }), [open, hovered, focused, later, show, close, linked]);
 
   return (
     <Ctx.Provider value={on ? api : null}>
