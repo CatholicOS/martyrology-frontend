@@ -161,14 +161,19 @@ export default function Reader({
   // Whether the day on screen names anyone or anywhere (either column of a spread): the switch shows only then.
   const [named, setNamed] = useState(false);
 
-  // A link to a curator's note shows the IDs, which draws the notes, so the note can be found; a link to a
-  // person turns the annotations on, which draws the person's marks.
+  // A link to a curator's note shows the IDs, which draws the notes, so the note can be found.
   useEffect(() => {
     if (target && isNoteId(target.id)) setShowIds(true);
-    if (target && isPersonId(target.id)) setMarkup(true);
-  }, [target, setShowIds, setMarkup]);
-  // The person the address names, whose marks stay tinted until another link is followed.
+  }, [target, setShowIds]);
+  // The person the address names, whose marks stay tinted until another link is followed. A person link shows
+  // the annotations, which draw the person's marks, for as long as it is followed, without changing the reader's
+  // saved choice; switching them off lets go of the link.
   const linked = target && isPersonId(target.id) ? target.id : null;
+  const annotated = markup || linked !== null;
+  const onAnnotations = useCallback((on: boolean) => {
+    if (!on) setTarget((t) => (t && isPersonId(t.id) ? null : t));
+    setMarkup(on);
+  }, [setMarkup]);
 
   const navigated = useRef(false);
 
@@ -356,8 +361,8 @@ export default function Reader({
         showIds={showIds}
         onShowIds={setShowIds}
         markupAvailable={named}
-        markup={markup}
-        onMarkup={setMarkup}
+        markup={annotated}
+        onMarkup={onAnnotations}
       />
       <div
         className="flex items-stretch gap-2"
@@ -393,7 +398,7 @@ export default function Reader({
               turn={turn}
               showIds={showIds}
               onMentions={setNamed}
-              markup={markup}
+              markup={annotated}
             />
           ) : (
             /* key resets DayView's loading state for each day/edition */
@@ -408,7 +413,7 @@ export default function Reader({
               turn={turn}
               showIds={showIds}
               onMentions={setNamed}
-              markup={markup}
+              markup={annotated}
             />
           )}
           </LinkedPerson.Provider>

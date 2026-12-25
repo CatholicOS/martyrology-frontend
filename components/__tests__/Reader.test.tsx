@@ -519,8 +519,8 @@ describe("Reader, a link to a eulogy", () => {
     render1749();
     const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
     await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 3000 });
-    expect(window.localStorage.getItem("reader.markup")).toBe("1");
-    window.localStorage.removeItem("reader.markup");
+    // Shown for the link, not saved: the reader's own choice is untouched.
+    expect(window.localStorage.getItem("reader.markup")).toBeNull();
     window.history.replaceState(null, "", "/");
   });
 
