@@ -683,6 +683,51 @@ describe("Reader, a link to a eulogy", { timeout: 15_000 }, () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("leaves the view to a reader who held the scrollbar a while before dragging it", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.pointerDown(document.documentElement);
+    now += 2000; // the drag starts long after the press
+    fireEvent.scroll(window);
+    fireEvent.pointerUp(document.documentElement);
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(mark).toHaveAttribute("data-active"));
+    expect(scrolled).not.toContain(mark);
+    clock.mockRestore();
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("does not take the fallback's own scroll for the reader's, after a wheel that moved nothing", async () => {
+    retryDay();
+    // The scroll to the eulogy fires a scroll event, as a browser's does; the clock stands still, so the wheel
+    // below is always just before it.
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+      window.dispatchEvent(new Event("scroll"));
+    };
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    fireEvent.wheel(window); // at the top: no scroll follows
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    clock.mockRestore();
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("still jumps to a plain eulogy link drawn after a retry, whatever the reader did meanwhile", async () => {
     vi.mocked(getDay).mockRejectedValueOnce(new ApiError(502, "API unreachable"));
     const scrolled = recordScrolls();

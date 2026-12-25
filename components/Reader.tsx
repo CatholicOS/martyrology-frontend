@@ -291,22 +291,29 @@ export default function Reader({
     let settled = false; // the marks have had their time
     let fellBack = false; // and the eulogy was found in their place
     let held = document.activeElement; // what had the focus when the link last moved it
-    // The reader scrolled the page themselves: the page scrolled just after their wheel, touch, a key that
-    // scrolls, or a press on the page's scrollbar (on the root element, as browsers send it). Input that moves
-    // nothing (a wheel at the top) does not count, nor a key or a click that resumes the link (Retry), nor the
-    // link's own scrolls, which follow no such input.
+    // The reader scrolled the page themselves: the page scrolled just after their wheel, touch or a key that
+    // scrolls, or while they held a press on the page's scrollbar (on the root element, as browsers send it;
+    // a drag may start long after the press). Input that moves nothing (a wheel at the top) does not count,
+    // nor a key or a click that resumes the link (Retry), nor the link's own scrolls, which follow no such
+    // input: the fallback forgets the input before it scrolls.
     const person = isPersonId(target.id);
     let moved = false;
     let intent = 0; // when the reader last gave input that scrolls
+    let pressed = false; // a press on the scrollbar is held
     const onIntent = () => { intent = performance.now(); };
     const onKey = (e: KeyboardEvent) => { if (scrollsPage(e)) onIntent(); };
-    const onPress = (e: PointerEvent) => { if (e.target === document.documentElement) onIntent(); };
-    const onScroll = () => { if (intent && performance.now() - intent < SCROLL_INTENT_MS) moved = true; };
+    const onPress = (e: PointerEvent) => { if (e.target === document.documentElement) pressed = true; };
+    const onRelease = () => { pressed = false; };
+    const onScroll = () => {
+      if (pressed || (intent && performance.now() - intent < SCROLL_INTENT_MS)) moved = true;
+    };
     const MOVES = ["wheel", "touchmove"] as const;
+    const RELEASES = ["pointerup", "pointercancel"] as const;
     if (person) {
       MOVES.forEach((t) => window.addEventListener(t, onIntent, { passive: true }));
       window.addEventListener("keydown", onKey);
       window.addEventListener("pointerdown", onPress);
+      RELEASES.forEach((t) => window.addEventListener(t, onRelease));
       window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     }
     const leads = () => !person
@@ -314,6 +321,7 @@ export default function Reader({
     let settle: number | undefined;
     const fallBack = () => {
       const lead = leads();
+      if (lead) intent = 0; // the scroll that follows is the link's, not the reader's
       fellBack = reveal(root, target.id, true, lead);
       if (fellBack && lead) held = document.activeElement;
     };
@@ -338,6 +346,7 @@ export default function Reader({
       MOVES.forEach((t) => window.removeEventListener(t, onIntent));
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress);
+      RELEASES.forEach((t) => window.removeEventListener(t, onRelease));
       window.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [target]);
