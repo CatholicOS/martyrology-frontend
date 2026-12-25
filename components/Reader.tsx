@@ -92,9 +92,10 @@ function isNoteId(id: string): boolean {
  * scroll to their first mark, washing the eulogy: in the eulogy's text, else anywhere on the page (its printed
  * footnotes, the other column of a spread); false while no mark is drawn, unless `settle` (the marks have had
  * their time): then the eulogy alone. Focus goes where the scroll does: to the eulogy, or to a mark outside it
- * (a footnote, the other column), unless `focus` is false (the reader may have moved on since the link).
+ * (a footnote, the other column). With `lead` false (the reader has moved on since the link) neither the scroll
+ * nor the focus moves: the eulogy is only washed, and the person's marks are tinted all the same.
  */
-function reveal(root: HTMLElement, id: string, settle = false, focus = true): boolean {
+function reveal(root: HTMLElement, id: string, settle = false, lead = true): boolean {
   const eulogyId = isPersonId(id) ? id.slice(0, id.indexOf("/")) : id;
   const el = isNoteId(id) || isFootnoteId(id)
     ? [...root.querySelectorAll<HTMLElement>("[id]")].find((n) => n.id === id)
@@ -107,8 +108,8 @@ function reveal(root: HTMLElement, id: string, settle = false, focus = true): bo
     : undefined;
   if (isPersonId(id) && !mark && !settle) return false;
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  (mark ?? el).scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
-  if (focus) {
+  if (lead) (mark ?? el).scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
+  if (lead) {
     const to = mark && !el.contains(mark) ? mark : el;
     if (to.tabIndex < 0) to.tabIndex = -1; // a mark's later piece, or a paragraph: focusable by script alone
     to.focus({ preventScroll: true });
@@ -272,17 +273,21 @@ export default function Reader({
     // A person whose marks never come (the edition does not name them) is found by their eulogy, once the
     // marks have had their time; the watch goes on after that, for a mark a sheet draws later (one retried
     // after an error, in the compare view), which is then scrolled to.
-    // A mark drawn after the fall back takes the focus only if it is still where the fall back put it.
+    // A deferred reveal scrolls and focuses only while the link still leads: the focus is where the link
+    // left it, or nowhere (on the body, as after a Retry button that is gone); a reader who has taken a
+    // control since keeps it, and their view.
     let settled = false; // the marks have had their time
     let fellBack = false; // and the eulogy was found in their place
-    let left: Element | null = null; // what had the focus after the fall back
+    let held = document.activeElement; // what had the focus when the link last moved it
+    const leads = () => document.activeElement === held || document.activeElement === document.body;
     let settle: number | undefined;
     const fallBack = () => {
-      fellBack = reveal(root, target.id, true);
-      if (fellBack) left = document.activeElement;
+      const lead = leads();
+      fellBack = reveal(root, target.id, true, lead);
+      if (fellBack && lead) held = document.activeElement;
     };
     const watch = new MutationObserver(() => {
-      if (reveal(root, target.id, false, !fellBack || document.activeElement === left)) {
+      if (reveal(root, target.id, false, leads())) {
         watch.disconnect();
         window.clearTimeout(settle); // found: the fallback must not scroll or take the focus again
       } else if (settled && !fellBack) {

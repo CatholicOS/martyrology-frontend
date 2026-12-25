@@ -549,7 +549,7 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("scrolls to a person's mark that a sheet draws after a retry, after it fell back to the eulogy", async () => {
+  const retryDay = () => {
     const felix = { kind: "person", where: "text", qid: null, name: "Felix", start: 0, end: 5, form: "Romae" } as const;
     let failed = false;
     vi.mocked(getDay).mockImplementation(async (edition: string) => {
@@ -560,23 +560,61 @@ describe("Reader, a link to a eulogy", () => {
       }
       return { ...DAY, metadata: { ...DAY.metadata, edition: EN }, elogia: [{ ...DAY.elogia[0], mentions: [felix] }] };
     });
+  };
+  // jsdom draws no layout and has no scrollIntoView: record what the reader scrolls to.
+  const recordScrolls = () => {
     const scrolled: Element[] = [];
     HTMLElement.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    return scrolled;
+  };
+  const stopRecording = () => { delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView; };
+
+  it("scrolls to a person's mark that a sheet draws after a retry, after it fell back to the eulogy", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
     renderPair();
     const retry = await screen.findByRole("button", { name: "Retry" });
     // The marks' time runs out with no mark drawn: the eulogy is found in their place.
     await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
-    // The reader moves on to a control: the late mark is scrolled to once, without taking the focus back.
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    expect(scrolled.filter((n) => n === mark)).toHaveLength(1);
+    expect(document.activeElement).toBe(mark);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("leaves the view and the focus to a reader who took a control before the late mark came", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
     const control = screen.getByRole("switch", { name: "IDs and notes" });
     control.focus();
     fireEvent.click(retry);
     const mark = await screen.findByRole("button", { name: "Romae" });
-    const personMark = mark.closest("[data-person]");
-    await waitFor(() => expect(scrolled).toContain(personMark));
-    expect(scrolled.filter((n) => n === personMark)).toHaveLength(1);
+    await waitFor(() => expect(mark.closest("[data-person]")).toHaveAttribute("data-active")); // tinted all the same
+    expect(scrolled).not.toContain(mark);
     expect(document.activeElement).toBe(control);
-    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("does not take the focus from a control the reader took while the person's marks were awaited", async () => {
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/modestus-sardus");
+    render1749();
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    const control = screen.getByRole("switch", { name: "IDs and notes" });
+    control.focus();
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 3000 });
+    expect(document.activeElement).toBe(control);
+    expect(scrolled).toHaveLength(0);
+    stopRecording();
     window.history.replaceState(null, "", "/");
   });
 
