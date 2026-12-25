@@ -64,6 +64,8 @@ function isPersonId(id: string): boolean {
 
 /** How long a person link waits for the person's marks before it settles for their eulogy (a person not marked). */
 const PERSON_WAIT_MS = 1500;
+/** How soon after the reader's input a scroll is theirs: the first one decides (a drag's later ones do not matter). */
+const SCROLL_INTENT_MS = 250;
 
 /** The eulogy (`#mr:…`), a person in it (`#mr:…/<person slug>`), curator's note (`#note-…`) or printed footnote (`#fn-…`) a link names in the address, if any. */
 function hashId(): string | null {
@@ -282,23 +284,33 @@ export default function Reader({
     // A person whose marks never come (the edition does not name them) is found by their eulogy, once the
     // marks have had their time; the watch goes on after that, for a mark a sheet draws later (one retried
     // after an error, in the compare view), which is then scrolled to.
-    // A deferred reveal scrolls and focuses only while the link still leads: the focus is where the link
-    // left it, or nowhere (on the body, as after a Retry button that is gone); a reader who has taken a
-    // control since keeps it, and their view.
+    // A person link's deferred reveal scrolls and focuses only while the link still leads: the focus is where
+    // the link left it, or nowhere (on the body, as after a Retry button that is gone), and the reader has not
+    // scrolled; a reader who has taken a control or moved the page since keeps it, and their view. A eulogy, a
+    // note or a footnote (a link, a search) is jumped to whenever it is drawn, as before person links.
     let settled = false; // the marks have had their time
     let fellBack = false; // and the eulogy was found in their place
     let held = document.activeElement; // what had the focus when the link last moved it
-    // The reader scrolled the page themselves: by wheel, touch, a key that scrolls, or the page's scrollbar
-    // (a press on the root element, as browsers send it); not a key or a click that resumes the link (Retry).
+    // The reader scrolled the page themselves: the page scrolled just after their wheel, touch, a key that
+    // scrolls, or a press on the page's scrollbar (on the root element, as browsers send it). Input that moves
+    // nothing (a wheel at the top) does not count, nor a key or a click that resumes the link (Retry), nor the
+    // link's own scrolls, which follow no such input.
+    const person = isPersonId(target.id);
     let moved = false;
-    const onMove = () => { moved = true; };
-    const onKey = (e: KeyboardEvent) => { if (scrollsPage(e)) moved = true; };
-    const onPress = (e: PointerEvent) => { if (e.target === document.documentElement) moved = true; };
+    let intent = 0; // when the reader last gave input that scrolls
+    const onIntent = () => { intent = performance.now(); };
+    const onKey = (e: KeyboardEvent) => { if (scrollsPage(e)) onIntent(); };
+    const onPress = (e: PointerEvent) => { if (e.target === document.documentElement) onIntent(); };
+    const onScroll = () => { if (intent && performance.now() - intent < SCROLL_INTENT_MS) moved = true; };
     const MOVES = ["wheel", "touchmove"] as const;
-    MOVES.forEach((t) => window.addEventListener(t, onMove, { passive: true }));
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPress);
-    const leads = () => !moved && (document.activeElement === held || document.activeElement === document.body);
+    if (person) {
+      MOVES.forEach((t) => window.addEventListener(t, onIntent, { passive: true }));
+      window.addEventListener("keydown", onKey);
+      window.addEventListener("pointerdown", onPress);
+      window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    }
+    const leads = () => !person
+      || (!moved && (document.activeElement === held || document.activeElement === document.body));
     let settle: number | undefined;
     const fallBack = () => {
       const lead = leads();
@@ -323,9 +335,10 @@ export default function Reader({
     return () => {
       watch.disconnect();
       window.clearTimeout(settle);
-      MOVES.forEach((t) => window.removeEventListener(t, onMove));
+      MOVES.forEach((t) => window.removeEventListener(t, onIntent));
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress);
+      window.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [target]);
 

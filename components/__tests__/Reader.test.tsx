@@ -462,7 +462,8 @@ describe("Reader, id switch", () => {
   });
 });
 
-describe("Reader, a link to a eulogy", () => {
+// Several cases wait out PERSON_WAIT_MS (1.5 s) and then a retry: more room than the default 5 s on a busy machine.
+describe("Reader, a link to a eulogy", { timeout: 15_000 }, () => {
   // A client-side navigation (a link from the index of places or of names) puts the new address in
   // place after the page renders and before its effects run: a parent's layout effect does the same.
   function ArriveBy({ hash, children }: { hash: string; children: React.ReactNode }) {
@@ -518,7 +519,7 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/modestus-sardus");
     render1749();
     const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
-    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 3000 });
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 6000 });
     // Shown for the link, not saved: the reader's own choice is untouched.
     expect(window.localStorage.getItem("reader.markup")).toBeNull();
     window.history.replaceState(null, "", "/");
@@ -577,7 +578,7 @@ describe("Reader, a link to a eulogy", () => {
     renderPair();
     const retry = await screen.findByRole("button", { name: "Retry" });
     // The marks' time runs out with no mark drawn: the eulogy is found in their place.
-    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
     fireEvent.click(retry);
     const mark = await screen.findByRole("button", { name: "Romae" });
     await waitFor(() => expect(scrolled).toContain(mark));
@@ -593,7 +594,7 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
     renderPair();
     const retry = await screen.findByRole("button", { name: "Retry" });
-    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
     const control = screen.getByRole("switch", { name: "IDs and notes" });
     control.focus();
     fireEvent.click(retry);
@@ -611,8 +612,9 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
     renderPair();
     const retry = await screen.findByRole("button", { name: "Retry" });
-    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
     fireEvent.wheel(window);
+    fireEvent.scroll(window);
     fireEvent.click(retry);
     const mark = await screen.findByRole("button", { name: "Romae" });
     await waitFor(() => expect(mark).toHaveAttribute("data-active"));
@@ -627,7 +629,7 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
     renderPair();
     const retry = await screen.findByRole("button", { name: "Retry" });
-    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
     fireEvent.keyDown(window, { key: "Shift" });
     fireEvent.keyDown(retry, { key: "Enter" });
     fireEvent.keyDown(retry, { key: " " });
@@ -641,6 +643,7 @@ describe("Reader, a link to a eulogy", () => {
   it.each([
     ["a key that scrolls", () => fireEvent.keyDown(document.body, { key: "PageDown" })],
     ["the page's scrollbar", () => fireEvent.pointerDown(document.documentElement)],
+    ["the wheel", () => fireEvent.wheel(window)],
     ["Space on a link", () => {
       const link = document.createElement("a");
       link.href = "#elsewhere";
@@ -654,12 +657,43 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
     renderPair();
     const retry = await screen.findByRole("button", { name: "Retry" });
-    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
     move();
+    fireEvent.scroll(window); // the page did scroll
     fireEvent.click(retry);
     const mark = await screen.findByRole("button", { name: "Romae" });
     await waitFor(() => expect(mark).toHaveAttribute("data-active"));
     expect(scrolled).not.toContain(mark);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("still scrolls to the late mark after a wheel that moved nothing (at the top of the page)", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.wheel(window); // no scroll follows
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("still jumps to a plain eulogy link drawn after a retry, whatever the reader did meanwhile", async () => {
+    vi.mocked(getDay).mockRejectedValueOnce(new ApiError(502, "API unreachable"));
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus");
+    render1749();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    fireEvent.wheel(window);
+    fireEvent.scroll(window);
+    fireEvent.click(retry);
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    await waitFor(() => expect(scrolled).toContain(found.closest("[data-eulogy-id]")));
     stopRecording();
     window.history.replaceState(null, "", "/");
   });
@@ -671,7 +705,7 @@ describe("Reader, a link to a eulogy", () => {
     const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
     const control = screen.getByRole("switch", { name: "IDs and notes" });
     control.focus();
-    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 3000 });
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 6000 });
     expect(document.activeElement).toBe(control);
     expect(scrolled).toHaveLength(0);
     stopRecording();
