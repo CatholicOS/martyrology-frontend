@@ -185,7 +185,8 @@ export default function Reader({
   // The address's eulogy, note or footnote is read once the page is mounted, not while it renders:
   // a client-side navigation (a link from an index) puts the new address in place only after the
   // render. A search's pending target, set before the navigation, comes first.
-  // A link to a eulogy on the open day (a curator's note naming another ID) only changes the hash.
+  // A link to a eulogy on the open day (a curator's note naming another ID) only changes the hash: NoteText sets
+  // it as a plain anchor would, since the router's History API change sends no hashchange.
   useEffect(() => {
     let live = true;
     const onHash = () => {
