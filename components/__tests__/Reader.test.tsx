@@ -548,6 +548,31 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("scrolls to a person's mark that a sheet draws after a retry, after it fell back to the eulogy", async () => {
+    const felix = { kind: "person", where: "text", qid: null, name: "Felix", start: 0, end: 5, form: "Romae" } as const;
+    let failed = false;
+    vi.mocked(getDay).mockImplementation(async (edition: string) => {
+      if (edition !== EN) return DAY;
+      if (!failed) {
+        failed = true;
+        throw new ApiError(502, "API unreachable");
+      }
+      return { ...DAY, metadata: { ...DAY.metadata, edition: EN }, elogia: [{ ...DAY.elogia[0], mentions: [felix] }] };
+    });
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    // The marks' time runs out with no mark drawn: the eulogy is found in their place.
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark.closest("[data-person]")));
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    window.history.replaceState(null, "", "/");
+  });
+
   it("shows the day when the address's hash cannot be decoded", async () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#%E0%A4%A");
     render1749();

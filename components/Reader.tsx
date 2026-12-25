@@ -266,19 +266,24 @@ export default function Reader({
     if (!target || !root) return;
     if (reveal(root, target.id)) return;
     // A person whose marks never come (the edition does not name them) is found by their eulogy, once the
-    // marks have had their time.
-    let settled = false;
+    // marks have had their time; the watch goes on after that, for a mark a sheet draws later (one retried
+    // after an error, in the compare view), which is then scrolled to.
+    let settled = false; // the marks have had their time
+    let fellBack = false; // and the eulogy was found in their place
     let settle: number | undefined;
     const watch = new MutationObserver(() => {
-      if (!reveal(root, target.id, settled)) return;
-      watch.disconnect();
-      window.clearTimeout(settle); // found: the fallback must not scroll or take the focus again
+      if (reveal(root, target.id)) {
+        watch.disconnect();
+        window.clearTimeout(settle); // found: the fallback must not scroll or take the focus again
+      } else if (settled && !fellBack) {
+        fellBack = reveal(root, target.id, true);
+      }
     });
     watch.observe(root, { childList: true, subtree: true });
     if (isPersonId(target.id)) {
       settle = window.setTimeout(() => {
         settled = true;
-        if (reveal(root, target.id, true)) watch.disconnect();
+        fellBack = reveal(root, target.id, true);
       }, PERSON_WAIT_MS);
     }
     return () => {
