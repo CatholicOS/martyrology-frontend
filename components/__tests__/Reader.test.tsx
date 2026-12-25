@@ -462,7 +462,8 @@ describe("Reader, id switch", () => {
   });
 });
 
-describe("Reader, a link to a eulogy", () => {
+// Several cases wait out PERSON_WAIT_MS (1.5 s) and then a retry: more room than the default 5 s on a busy machine.
+describe("Reader, a link to a eulogy", { timeout: 15_000 }, () => {
   // A client-side navigation (a link from the index of places or of names) puts the new address in
   // place after the page renders and before its effects run: a parent's layout effect does the same.
   function ArriveBy({ hash, children }: { hash: string; children: React.ReactNode }) {
@@ -511,6 +512,256 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#fn-martyrologium_romanum_1749-mr:1002-modestus-sardus-9");
     render1749();
     expect(await screen.findByText("Romae passio sancti Modesti Sardi.")).toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("turns the annotations on for a person named in the address, and finds their eulogy when they are not marked", async () => {
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/modestus-sardus");
+    render1749();
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 6000 });
+    // Shown for the link, not saved: the reader's own choice is untouched.
+    expect(window.localStorage.getItem("reader.markup")).toBeNull();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("finds a person named only in a printed footnote, and marks them, not the other of their name", async () => {
+    const felix = { kind: "person", where: { footnote: 1 }, qid: null, name: "Felix" } as const;
+    vi.mocked(getDay).mockResolvedValue({
+      ...DAY,
+      elogia: [{
+        ...DAY.elogia[0], footnotes: [{ mark: "1", after: "Sardi.", text: "Socii: Felix, alius Felix." }], marginalia: [],
+        mentions: [{ ...felix, start: 7, end: 12, form: "Felix" }, { ...felix, start: 14, end: 25, form: "alius Felix", n: 2 }],
+      }],
+    });
+    const scrolled: Element[] = [];
+    // jsdom draws no layout and has no scrollIntoView: record what the reader scrolls to.
+    HTMLElement.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix-2");
+    render1749();
+    const second = await screen.findByRole("button", { name: "alius Felix" });
+    await waitFor(() => expect(scrolled).toContain(second.closest("[data-person]")));
+    expect(second.closest("[data-person]")).toHaveAttribute("data-active");
+    // The focus goes where the scroll did, to the footnote: not to the eulogy, nor to the mark (lighting its group).
+    expect(document.activeElement).toBe(second.closest("li"));
+    expect(screen.getByRole("button", { name: "Felix" }).closest("[data-person]")).not.toHaveAttribute("data-active");
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"));
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    window.history.replaceState(null, "", "/");
+  });
+
+  const retryDay = () => {
+    const felix = { kind: "person", where: "text", qid: null, name: "Felix", start: 0, end: 5, form: "Romae" } as const;
+    let failed = false;
+    vi.mocked(getDay).mockImplementation(async (edition: string) => {
+      if (edition !== EN) return DAY;
+      if (!failed) {
+        failed = true;
+        throw new ApiError(502, "API unreachable");
+      }
+      return { ...DAY, metadata: { ...DAY.metadata, edition: EN }, elogia: [{ ...DAY.elogia[0], mentions: [felix] }] };
+    });
+  };
+  // jsdom draws no layout and has no scrollIntoView: record what the reader scrolls to.
+  const recordScrolls = () => {
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    return scrolled;
+  };
+  const stopRecording = () => { delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView; };
+
+  it("scrolls to a person's mark that a sheet draws after a retry, after it fell back to the eulogy", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    // The marks' time runs out with no mark drawn: the eulogy is found in their place.
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    expect(scrolled.filter((n) => n === mark)).toHaveLength(1);
+    expect(document.activeElement).toBe(mark.parentElement?.closest("[data-eulogy-id]")); // the other column's eulogy
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("leaves the view and the focus to a reader who took a control before the late mark came", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    const control = screen.getByRole("switch", { name: "IDs and notes" });
+    control.focus();
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(mark.closest("[data-person]")).toHaveAttribute("data-active")); // tinted all the same
+    expect(scrolled).not.toContain(mark);
+    expect(document.activeElement).toBe(control);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("leaves the view to a reader who scrolled before the late mark came", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.wheel(window);
+    fireEvent.scroll(window);
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(mark).toHaveAttribute("data-active"));
+    expect(scrolled).not.toContain(mark);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("still scrolls to the late mark after a key that does not scroll the page, and a keyboard Retry", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.keyDown(window, { key: "Shift" });
+    fireEvent.keyDown(retry, { key: "Enter" });
+    fireEvent.keyDown(retry, { key: " " });
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it.each([
+    ["a key that scrolls", () => fireEvent.keyDown(document.body, { key: "PageDown" })],
+    ["the page's scrollbar", () => fireEvent.pointerDown(document.documentElement)],
+    ["the wheel", () => fireEvent.wheel(window)],
+    ["Space on a link", () => {
+      const link = document.createElement("a");
+      link.href = "#elsewhere";
+      document.body.append(link);
+      fireEvent.keyDown(link, { key: " " });
+      link.remove();
+    }],
+  ])("leaves the view to a reader who moved it by %s before the late mark came", async (_, move) => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    move();
+    fireEvent.scroll(window); // the page did scroll
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(mark).toHaveAttribute("data-active"));
+    expect(scrolled).not.toContain(mark);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("still scrolls to the late mark after a wheel that moved nothing (at the top of the page)", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.wheel(window); // no scroll follows
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("leaves the view to a reader who held the scrollbar a while before dragging it", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.pointerDown(document.documentElement);
+    now += 2000; // the drag starts long after the press
+    fireEvent.scroll(window);
+    fireEvent.pointerUp(document.documentElement);
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(mark).toHaveAttribute("data-active"));
+    expect(scrolled).not.toContain(mark);
+    clock.mockRestore();
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("does not take the fallback's own scroll for the reader's, after a wheel that moved nothing", async () => {
+    retryDay();
+    // The scroll to the eulogy fires a scroll event, as a browser's does; the clock stands still, so the wheel
+    // below is always just before it.
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+      window.dispatchEvent(new Event("scroll"));
+    };
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    fireEvent.wheel(window); // at the top: no scroll follows
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 6000 });
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    clock.mockRestore();
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("still jumps to a plain eulogy link drawn after a retry, whatever the reader did meanwhile", async () => {
+    vi.mocked(getDay).mockRejectedValueOnce(new ApiError(502, "API unreachable"));
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus");
+    render1749();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    fireEvent.wheel(window);
+    fireEvent.scroll(window);
+    fireEvent.click(retry);
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    await waitFor(() => expect(scrolled).toContain(found.closest("[data-eulogy-id]")));
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("does not take the focus from a control the reader took while the person's marks were awaited", async () => {
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/modestus-sardus");
+    render1749();
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    const control = screen.getByRole("switch", { name: "IDs and notes" });
+    control.focus();
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"), { timeout: 6000 });
+    expect(document.activeElement).toBe(control);
+    expect(scrolled).toHaveLength(0);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("shows the day when the address's hash cannot be decoded", async () => {
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#%E0%A4%A");
+    render1749();
+    expect(await screen.findByText("Romae passio sancti Modesti Sardi.")).toBeInTheDocument();
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
     window.history.replaceState(null, "", "/");
   });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { hasMentions, mentionGroup, mentionKey, mentionQids, mentionsIn, splitByMentions } from "@/lib/mentions";
+import { hasMentions, mentionGroup, mentionKey, mentionQids, mentionsIn, personIds, personSlug, splitByMentions } from "@/lib/mentions";
 import type { Mention } from "@/lib/types";
 
 const TEXT = "Cæsaréæ in Cappadócia, sepultúra sancti Basilíi, magístri.";
@@ -197,5 +197,30 @@ describe("mentionGroup", () => {
       ({ kind, where: "text" as const, start, end: start + 4, form: "x", qid, name: null });
     expect(mentionGroup("la", "mr:x", at("event", 0, "Q184332"))).toBe(mentionGroup("it", "mr:x", at("event", 9, "Q184332")));
     expect(mentionGroup("la", "mr:x", at("event", 0, "Q1"))).not.toBe(mentionGroup("la", "mr:x", at("place", 0, "Q1")));
+  });
+});
+
+describe("person IDs", () => {
+  // The same cases as crmedr's tests/test_extract_persons.py (PersonIdTest): the two must agree.
+  it("folds the Latin name as crmedr's person_slug does, numbering a repeat", () => {
+    expect(personSlug("Felix")).toBe("felix");
+    expect(personSlug("Felix", 2)).toBe("felix-2");
+    expect(personSlug("Felix", null)).toBe("felix");
+    expect(personSlug("Felix", 1)).toBe("felix");
+    expect(personSlug("Saturninus iunior")).toBe("saturninus-iunior");
+    expect(personSlug("Ioanna Sailland d’Espinatz")).toBe("ioanna-sailland-d-espinatz");
+    expect(personSlug("Petrus Hong Pyŏng-ju")).toBe("petrus-hong-pyong-ju");
+    expect(personSlug("Cæcilia")).toBe("caecilia");
+    expect(personSlug("Anna Kukołowicz")).toBe("anna-kukolowicz");
+    expect(personSlug("Łucja Đurić")).toBe("lucja-duric");
+  });
+
+  it("gives a mark the ID of each person it names, and a place none", () => {
+    const [both] = mentionsIn([{ kind: "person", where: "text", start: 0, end: 9, form: "Frumenzio", name: "Frumentius", qid: null,
+      others: [{ name: "Frumentius", n: 2, qid: null }] }], "text", "ed", "mr:0323-x", 40);
+    expect(personIds(both)).toEqual(["mr:0323-x/frumentius", "mr:0323-x/frumentius-2"]);
+    const [place] = mentionsIn([{ kind: "place", where: "text", start: 0, end: 4, form: "Romæ", name: null, qid: "Q220" }],
+      "text", "ed", "mr:0323-x", 40);
+    expect(personIds(place)).toEqual([]);
   });
 });

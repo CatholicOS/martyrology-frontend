@@ -17,6 +17,18 @@ export function eulogyPath(id: string, snap: RegistrySnapshot = getSnapshot(), e
   return `/read/${encodeURIComponent(target)}/${id.slice(3, 5)}/${id.slice(5, 7)}#${id}`;
 }
 
+/**
+ * A person's permanent link: the path of their eulogy (eulogyPath) with the person's ID (crmedr's
+ * `<eulogy ID>/<person slug>`) as its hash, which makes the reader scroll to the person and tint their marks.
+ * Null when the registry does not know the eulogy, or the slug is not one (lowercase ASCII words, hyphen-joined).
+ */
+export function personPath(personId: string, snap: RegistrySnapshot = getSnapshot(), edition: string = LATIN_2004): string | null {
+  const cut = personId.indexOf("/");
+  if (cut < 0 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(personId.slice(cut + 1))) return null;
+  const path = eulogyPath(personId.slice(0, cut), snap, edition);
+  return path && `${path.slice(0, path.indexOf("#"))}#${personId}`;
+}
+
 export const isExternal = (href: string) => href.startsWith("https://");
 
 /**

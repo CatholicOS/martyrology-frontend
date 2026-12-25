@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { noteParts } from "@/lib/note-links";
+import { noteParts, personPath } from "@/lib/note-links";
 import type { RegistrySnapshot, SnapshotEntry } from "@/lib/snapshot";
 
 const entry = (month: number, day: number, deprecated = false, attested_in: string | null = null): SnapshotEntry => ({
@@ -65,5 +65,24 @@ describe("noteParts", () => {
     expect(noteParts("AQ12 and Q0 and Quintus", LA, snap)).toEqual([{ text: "AQ12 and Q0 and Quintus" }]);
     expect(noteParts("éQ12 and Q12é", LA, snap)).toEqual([{ text: "éQ12 and Q12é" }]);
     expect(noteParts("(Q12)", LA, snap)[1]).toEqual({ text: "Q12", href: "https://www.wikidata.org/wiki/Q12" });
+  });
+});
+
+describe("personPath", () => {
+  it("opens the person's eulogy with the person's ID as the hash", () => {
+    expect(personPath("mr:0218-sadoth-et-socii/felix-2", snap)).toBe(
+      "/read/martyrologium_romanum_2004/02/18#mr:0218-sadoth-et-socii/felix-2",
+    );
+    expect(personPath("mr:0218-sadoth-et-socii/sadoth", snap, "martyrologium_romanum_2004_it_IT")).toBe(
+      "/read/martyrologium_romanum_2004_it_IT/02/18#mr:0218-sadoth-et-socii/sadoth",
+    );
+  });
+
+  it("knows no person of an unknown eulogy, nor a slug that is not one", () => {
+    expect(personPath("mr:0101-nemo/felix", snap)).toBeNull();
+    expect(personPath("mr:0218-sadoth-et-socii", snap)).toBeNull();
+    for (const slug of ["", "Felix", "felix-", "-felix", "felix--2", "félix", "felix/2"]) {
+      expect(personPath(`mr:0218-sadoth-et-socii/${slug}`, snap)).toBeNull();
+    }
   });
 });

@@ -10,7 +10,7 @@ vi.mock("@/lib/entities-client", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a> }));
 
-import { CLOSE_MS, MarkupProvider, OPEN_MS } from "@/components/markup/Markup";
+import { CLOSE_MS, LinkedPerson, MarkupProvider, OPEN_MS } from "@/components/markup/Markup";
 import { MentionRun, MentionText } from "@/components/markup/MentionPiece";
 import { mentionsIn } from "@/lib/mentions";
 import type { Mention } from "@/lib/types";
@@ -165,6 +165,26 @@ describe("the markup", () => {
     fireEvent.mouseEnter(pieces[1]);
     expect(pieces[1]).toHaveAttribute("data-active");
     expect(pieces[0]).not.toHaveAttribute("data-active");
+  });
+
+  it("tints a place inside a linked person's name with the person, keeping the place itself untinted", () => {
+    const text = "Neti, beáti Conrádi de Placéntia Confalonieri, eremítæ.";
+    const nested: Mention[] = [
+      { kind: "person", where: "text", start: 12, end: 45, form: "Conrádi de Placéntia Confalonieri", name: "Conradus", qid: null },
+      { kind: "place", where: "text", start: 23, end: 32, form: "Placéntia", name: null, qid: "Q13362" },
+    ];
+    const { container } = render(
+      <LinkedPerson.Provider value="mr:0219-x/conradus">
+        <MarkupProvider on langs={{ ed: "la" }} page={{ edition: "ed", with: null }}>
+          <p><MentionText text={text} mentions={nested} where="text" eulogy="mr:0219-x" edition="ed" /></p>
+        </MarkupProvider>
+      </LinkedPerson.Provider>,
+    );
+    const pieces = [...container.querySelectorAll<HTMLElement>("[data-mention]")];
+    expect(pieces[0]).toHaveAttribute("data-active");
+    expect(pieces[2]).toHaveAttribute("data-active");
+    expect(pieces[1]).not.toHaveAttribute("data-active");
+    expect(pieces[1]).toHaveAttribute("data-within-active");
   });
 
   it("opens on hover after the delay, and closes after the pointer leaves", () => {

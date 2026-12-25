@@ -5,7 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import DayPage from "@/components/DayPage";
 import DayStatus from "@/components/DayStatus";
-import { MarkupProvider } from "@/components/markup/Markup";
+import { LinkedPerson, MarkupProvider } from "@/components/markup/Markup";
 import ReaderBar from "@/components/ReaderBar";
 import Spread from "@/components/Spread";
 import styles from "@/components/page.module.css";
@@ -57,10 +57,25 @@ export function __resetReaderState() {
 
 const FOUND_MS = 2400;
 
-/** The eulogy (`#mr:…`), curator's note (`#note-…`) or printed footnote (`#fn-…`) a link names in the address, if any. */
+/** A crmedr person ID (`mr:…/<person slug>`): the eulogy's ID, "/", the person's slug. */
+function isPersonId(id: string): boolean {
+  return id.startsWith("mr:") && id.includes("/");
+}
+
+/** How long a person link waits for the person's marks before it settles for their eulogy (a person not marked). */
+const PERSON_WAIT_MS = 1500;
+/** How soon after the reader's input a scroll is theirs: the first one decides (a drag's later ones do not matter). */
+const SCROLL_INTENT_MS = 250;
+
+/** The eulogy (`#mr:…`), a person in it (`#mr:…/<person slug>`), curator's note (`#note-…`) or printed footnote (`#fn-…`) a link names in the address, if any. */
 function hashId(): string | null {
   if (typeof window === "undefined") return null;
-  const id = decodeURIComponent(window.location.hash.slice(1));
+  let id: string;
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    return null; // not percent-decodable: names nothing, so a person it replaced is let go
+  }
   return id.startsWith("mr:") || isNoteId(id) || isFootnoteId(id) ? id : null;
 }
 
@@ -74,16 +89,34 @@ function isNoteId(id: string): boolean {
   return id.startsWith("note-");
 }
 
-/** Scroll to the eulogy, note or footnote and mark it briefly; false while it is not drawn yet. */
-function reveal(root: HTMLElement, id: string): boolean {
+/**
+ * Scroll to the eulogy, note or footnote and mark it briefly; false while it is not drawn yet. For a person,
+ * scroll to their first mark, washing the eulogy: in the eulogy's text, else anywhere on the page (its printed
+ * footnotes, the other column of a spread); false while no mark is drawn, unless `settle` (the marks have had
+ * their time): then the eulogy alone. Focus goes where the scroll does: to the eulogy, or, for a mark outside
+ * it, to what holds the mark (its printed footnote, the other column's eulogy), never to the mark itself, whose
+ * focus would light every person its words name. With `lead` false (the reader has moved on since the link) neither the scroll
+ * nor the focus moves: the eulogy is only washed, and the person's marks are tinted all the same.
+ */
+function reveal(root: HTMLElement, id: string, settle = false, lead = true): boolean {
+  const eulogyId = isPersonId(id) ? id.slice(0, id.indexOf("/")) : id;
   const el = isNoteId(id) || isFootnoteId(id)
     ? [...root.querySelectorAll<HTMLElement>("[id]")].find((n) => n.id === id)
-    : [...root.querySelectorAll<HTMLElement>("[data-eulogy-id]")].find((n) => n.dataset.eulogyId === id);
+    : [...root.querySelectorAll<HTMLElement>("[data-eulogy-id]")].find((n) => n.dataset.eulogyId === eulogyId);
   if (!el) return false;
+  const names = (n: HTMLElement) => n.dataset.person!.split(" ").includes(id);
+  const mark = isPersonId(id)
+    ? [...el.querySelectorAll<HTMLElement>("[data-person]")].find(names)
+      ?? [...root.querySelectorAll<HTMLElement>("[data-person]")].find(names)
+    : undefined;
+  if (isPersonId(id) && !mark && !settle) return false;
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
-  el.tabIndex = -1;
-  el.focus({ preventScroll: true });
+  if (lead) (mark ?? el).scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
+  if (lead) {
+    const to = (mark && !el.contains(mark) ? mark.parentElement?.closest<HTMLElement>("[data-eulogy-id], li") : null) ?? el;
+    if (to.tabIndex < 0) to.tabIndex = -1; // a paragraph or a footnote: focusable by script alone
+    to.focus({ preventScroll: true });
+  }
   el.removeAttribute("data-found");
   void el.offsetWidth; // restart the wash when the same eulogy is found again
   el.setAttribute("data-found", "");
@@ -121,6 +154,14 @@ function isFormField(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || ["SELECT", "INPUT", "TEXTAREA"].includes(t.tagName));
 }
 
+/** The keys that scroll the page: Space only off a control that it presses instead (a link lets it scroll). */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+function scrollsPage(e: KeyboardEvent): boolean {
+  if (isFormField(e.target)) return false;
+  if (e.key === " ") return !(e.target instanceof HTMLElement && e.target.closest("button, [role=button], [role=switch]"));
+  return SCROLL_KEYS.has(e.key);
+}
+
 export default function Reader({
   edition, mm, dd, signedIn, withEdition = null,
 }: { edition: string; mm: number; dd: number; signedIn: boolean; withEdition?: string | null }) {
@@ -145,18 +186,29 @@ export default function Reader({
   useEffect(() => {
     if (target && isNoteId(target.id)) setShowIds(true);
   }, [target, setShowIds]);
+  // The person the address names, whose marks stay tinted until another link is followed. A person link shows
+  // the annotations, which draw the person's marks, for as long as it is followed, without changing the reader's
+  // saved choice; switching them off lets go of the link.
+  const linked = target && isPersonId(target.id) ? target.id : null;
+  const annotated = markup || linked !== null;
+  const onAnnotations = useCallback((on: boolean) => {
+    if (!on) setTarget((t) => (t && isPersonId(t.id) ? null : t));
+    setMarkup(on);
+  }, [setMarkup]);
 
   const navigated = useRef(false);
 
   // The address's eulogy, note or footnote is read once the page is mounted, not while it renders:
   // a client-side navigation (a link from an index) puts the new address in place only after the
   // render. A search's pending target, set before the navigation, comes first.
-  // A link to a eulogy on the open day (a curator's note naming another ID) only changes the hash.
+  // A link to a eulogy on the open day (a curator's note naming another ID) only changes the hash: NoteText sets
+  // it as a plain anchor would, since the router's History API change sends no hashchange.
   useEffect(() => {
     let live = true;
     const onHash = () => {
       const id = hashId();
-      if (live && id) setTarget({ id });
+      // An address that names nothing (Back past a link on the same day) lets go of the person it named.
+      if (live) setTarget(id ? { id } : (t) => (t && isPersonId(t.id) ? null : t));
     };
     if (!pendingTarget) queueMicrotask(onHash);
     window.addEventListener("hashchange", onHash);
@@ -229,11 +281,74 @@ export default function Reader({
     const root = pages.current;
     if (!target || !root) return;
     if (reveal(root, target.id)) return;
+    // A person whose marks never come (the edition does not name them) is found by their eulogy, once the
+    // marks have had their time; the watch goes on after that, for a mark a sheet draws later (one retried
+    // after an error, in the compare view), which is then scrolled to.
+    // A person link's deferred reveal scrolls and focuses only while the link still leads: the focus is where
+    // the link left it, or nowhere (on the body, as after a Retry button that is gone), and the reader has not
+    // scrolled; a reader who has taken a control or moved the page since keeps it, and their view. A eulogy, a
+    // note or a footnote (a link, a search) is jumped to whenever it is drawn, as before person links.
+    let settled = false; // the marks have had their time
+    let fellBack = false; // and the eulogy was found in their place
+    let held = document.activeElement; // what had the focus when the link last moved it
+    // The reader scrolled the page themselves: the page scrolled just after their wheel, touch or a key that
+    // scrolls, or while they held a press on the page's scrollbar (on the root element, as browsers send it;
+    // a drag may start long after the press). Input that moves nothing (a wheel at the top) does not count,
+    // nor a key or a click that resumes the link (Retry), nor the link's own scrolls, which follow no such
+    // input: the fallback forgets the input before it scrolls.
+    const person = isPersonId(target.id);
+    let moved = false;
+    let intent = 0; // when the reader last gave input that scrolls
+    let pressed = false; // a press on the scrollbar is held
+    const onIntent = () => { intent = performance.now(); };
+    const onKey = (e: KeyboardEvent) => { if (scrollsPage(e)) onIntent(); };
+    const onPress = (e: PointerEvent) => { if (e.target === document.documentElement) pressed = true; };
+    const onRelease = () => { pressed = false; };
+    const onScroll = () => {
+      if (pressed || (intent && performance.now() - intent < SCROLL_INTENT_MS)) moved = true;
+    };
+    const MOVES = ["wheel", "touchmove"] as const;
+    const RELEASES = ["pointerup", "pointercancel"] as const;
+    if (person) {
+      MOVES.forEach((t) => window.addEventListener(t, onIntent, { passive: true }));
+      window.addEventListener("keydown", onKey);
+      window.addEventListener("pointerdown", onPress);
+      RELEASES.forEach((t) => window.addEventListener(t, onRelease));
+      window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    }
+    const leads = () => !person
+      || (!moved && (document.activeElement === held || document.activeElement === document.body));
+    let settle: number | undefined;
+    const fallBack = () => {
+      const lead = leads();
+      if (lead) intent = 0; // the scroll that follows is the link's, not the reader's
+      fellBack = reveal(root, target.id, true, lead);
+      if (fellBack && lead) held = document.activeElement;
+    };
     const watch = new MutationObserver(() => {
-      if (reveal(root, target.id)) watch.disconnect();
+      if (reveal(root, target.id, false, leads())) {
+        watch.disconnect();
+        window.clearTimeout(settle); // found: the fallback must not scroll or take the focus again
+      } else if (settled && !fellBack) {
+        fallBack();
+      }
     });
     watch.observe(root, { childList: true, subtree: true });
-    return () => watch.disconnect();
+    if (isPersonId(target.id)) {
+      settle = window.setTimeout(() => {
+        settled = true;
+        fallBack();
+      }, PERSON_WAIT_MS);
+    }
+    return () => {
+      watch.disconnect();
+      window.clearTimeout(settle);
+      MOVES.forEach((t) => window.removeEventListener(t, onIntent));
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPress);
+      RELEASES.forEach((t) => window.removeEventListener(t, onRelease));
+      window.removeEventListener("scroll", onScroll, { capture: true });
+    };
   }, [target]);
 
   const current = editions.find((e) => e.edition_id === edition);
@@ -316,8 +431,8 @@ export default function Reader({
         showIds={showIds}
         onShowIds={setShowIds}
         markupAvailable={named}
-        markup={markup}
-        onMarkup={setMarkup}
+        markup={annotated}
+        onMarkup={onAnnotations}
       />
       <div
         className="flex items-stretch gap-2"
@@ -339,6 +454,7 @@ export default function Reader({
           <span aria-hidden className={ARROW}>‹</span>
         </button>
         <div ref={pages} className="flex-1">
+          <LinkedPerson.Provider value={linked}>
           {withEdition ? (
             /* key resets both sheets' loading state for each pairing/day */
             <Spread
@@ -352,7 +468,7 @@ export default function Reader({
               turn={turn}
               showIds={showIds}
               onMentions={setNamed}
-              markup={markup}
+              markup={annotated}
             />
           ) : (
             /* key resets DayView's loading state for each day/edition */
@@ -367,9 +483,10 @@ export default function Reader({
               turn={turn}
               showIds={showIds}
               onMentions={setNamed}
-              markup={markup}
+              markup={annotated}
             />
           )}
+          </LinkedPerson.Provider>
         </div>
         <button type="button" id="reader-next" aria-label={t("nextDay")} data-strip="true" className={STRIP} onClick={() => go(nextDay(day), "next", "reader-next")}>
           <span aria-hidden className={ARROW}>›</span>
