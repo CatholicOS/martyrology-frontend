@@ -621,6 +621,42 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("still scrolls to the late mark after a key that does not scroll the page, and a keyboard Retry", async () => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    fireEvent.keyDown(window, { key: "Shift" });
+    fireEvent.keyDown(retry, { key: "Enter" });
+    fireEvent.keyDown(retry, { key: " " });
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(scrolled).toContain(mark));
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it.each([
+    ["a key that scrolls", () => fireEvent.keyDown(document.body, { key: "PageDown" })],
+    ["the page's scrollbar", () => fireEvent.pointerDown(document.documentElement)],
+  ])("leaves the view to a reader who moved it by %s before the late mark came", async (_, move) => {
+    retryDay();
+    const scrolled = recordScrolls();
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix");
+    renderPair();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    move();
+    fireEvent.click(retry);
+    const mark = await screen.findByRole("button", { name: "Romae" });
+    await waitFor(() => expect(mark).toHaveAttribute("data-active"));
+    expect(scrolled).not.toContain(mark);
+    stopRecording();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("does not take the focus from a control the reader took while the person's marks were awaited", async () => {
     const scrolled = recordScrolls();
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/modestus-sardus");

@@ -152,6 +152,14 @@ function isFormField(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || ["SELECT", "INPUT", "TEXTAREA"].includes(t.tagName));
 }
 
+/** The keys that scroll the page: Space only off a control, where it presses the control instead. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+function scrollsPage(e: KeyboardEvent): boolean {
+  if (isFormField(e.target)) return false;
+  if (e.key === " ") return !(e.target instanceof HTMLElement && e.target.closest("button, a, [role=button], [role=switch]"));
+  return SCROLL_KEYS.has(e.key);
+}
+
 export default function Reader({
   edition, mm, dd, signedIn, withEdition = null,
 }: { edition: string; mm: number; dd: number; signedIn: boolean; withEdition?: string | null }) {
@@ -280,10 +288,16 @@ export default function Reader({
     let settled = false; // the marks have had their time
     let fellBack = false; // and the eulogy was found in their place
     let held = document.activeElement; // what had the focus when the link last moved it
-    let moved = false; // the reader scrolled the page themselves
+    // The reader scrolled the page themselves: by wheel, touch, a key that scrolls, or the page's scrollbar
+    // (a press on the root element, as browsers send it); not a key or a click that resumes the link (Retry).
+    let moved = false;
     const onMove = () => { moved = true; };
-    const MOVES = ["wheel", "touchmove", "keydown"] as const; // keydown: arrows, Page Down, Space…
+    const onKey = (e: KeyboardEvent) => { if (scrollsPage(e)) moved = true; };
+    const onPress = (e: PointerEvent) => { if (e.target === document.documentElement) moved = true; };
+    const MOVES = ["wheel", "touchmove"] as const;
     MOVES.forEach((t) => window.addEventListener(t, onMove, { passive: true }));
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPress);
     const leads = () => !moved && (document.activeElement === held || document.activeElement === document.body);
     let settle: number | undefined;
     const fallBack = () => {
@@ -310,6 +324,8 @@ export default function Reader({
       watch.disconnect();
       window.clearTimeout(settle);
       MOVES.forEach((t) => window.removeEventListener(t, onMove));
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPress);
     };
   }, [target]);
 
