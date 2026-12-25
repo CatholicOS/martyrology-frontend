@@ -24,6 +24,12 @@ describe("/e/<id>", () => {
     );
   });
 
+  it("opens a person ID whose slash arrives percent-encoded as the person's link", async () => {
+    await expect(route("mr%3A0212-martyres-abitinenses%2Ffelix-2")).rejects.toThrow(
+      "NEXT_REDIRECT it /read/martyrologium_romanum_2004/02/12#mr:0212-martyres-abitinenses/felix-2",
+    );
+  });
+
   it("opens a deprecated ID in the edition it is attested in", async () => {
     await expect(route("mr:0101-circumcisio-domini")).rejects.toThrow(
       "NEXT_REDIRECT it /read/martyrologium_romanum_1749/01/01#mr:0101-circumcisio-domini",
