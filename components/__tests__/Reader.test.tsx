@@ -541,6 +541,7 @@ describe("Reader, a link to a eulogy", () => {
     const second = await screen.findByRole("button", { name: "alius Felix" });
     await waitFor(() => expect(scrolled).toContain(second.closest("[data-person]")));
     expect(second.closest("[data-person]")).toHaveAttribute("data-active");
+    expect(document.activeElement).toBe(second); // the focus goes where the scroll did, not to the eulogy
     expect(screen.getByRole("button", { name: "Felix" }).closest("[data-person]")).not.toHaveAttribute("data-active");
     const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
     await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"));
@@ -566,9 +567,15 @@ describe("Reader, a link to a eulogy", () => {
     const retry = await screen.findByRole("button", { name: "Retry" });
     // The marks' time runs out with no mark drawn: the eulogy is found in their place.
     await waitFor(() => expect(scrolled.some((n) => n.hasAttribute("data-eulogy-id"))).toBe(true), { timeout: 3000 });
+    // The reader moves on to a control: the late mark is scrolled to once, without taking the focus back.
+    const control = screen.getByRole("switch", { name: "IDs and notes" });
+    control.focus();
     fireEvent.click(retry);
     const mark = await screen.findByRole("button", { name: "Romae" });
-    await waitFor(() => expect(scrolled).toContain(mark.closest("[data-person]")));
+    const personMark = mark.closest("[data-person]");
+    await waitFor(() => expect(scrolled).toContain(personMark));
+    expect(scrolled.filter((n) => n === personMark)).toHaveLength(1);
+    expect(document.activeElement).toBe(control);
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
     window.history.replaceState(null, "", "/");
   });
