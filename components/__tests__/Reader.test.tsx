@@ -524,6 +524,30 @@ describe("Reader, a link to a eulogy", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("finds a person named only in a printed footnote, and marks them, not the other of their name", async () => {
+    const felix = { kind: "person", where: { footnote: 1 }, qid: null, name: "Felix" } as const;
+    vi.mocked(getDay).mockResolvedValue({
+      ...DAY,
+      elogia: [{
+        ...DAY.elogia[0], footnotes: [{ mark: "1", after: "Sardi.", text: "Socii: Felix, alius Felix." }], marginalia: [],
+        mentions: [{ ...felix, start: 7, end: 12, form: "Felix" }, { ...felix, start: 14, end: 25, form: "alius Felix", n: 2 }],
+      }],
+    });
+    const scrolled: Element[] = [];
+    // jsdom draws no layout and has no scrollIntoView: record what the reader scrolls to.
+    HTMLElement.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#mr:1002-modestus-sardus/felix-2");
+    render1749();
+    const second = await screen.findByRole("button", { name: "alius Felix" });
+    await waitFor(() => expect(scrolled).toContain(second.closest("[data-person]")));
+    expect(second.closest("[data-person]")).toHaveAttribute("data-active");
+    expect(screen.getByRole("button", { name: "Felix" }).closest("[data-person]")).not.toHaveAttribute("data-active");
+    const found = await screen.findByText("Romae passio sancti Modesti Sardi.");
+    await waitFor(() => expect(found.closest("[data-eulogy-id]")).toHaveAttribute("data-found"));
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    window.history.replaceState(null, "", "/");
+  });
+
   it("shows the day when the address's hash cannot be decoded", async () => {
     window.history.replaceState(null, "", "/read/martyrologium_romanum_1749/10/02#%E0%A4%A");
     render1749();
