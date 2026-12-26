@@ -135,7 +135,11 @@
     "gapEntry": "n.º {entry}",
     "gapAbove": "acima",
     "gapBelow": "abaixo",
-    "unaligned": "A edição {edition} ainda não está alinhada, por isso seus elogios não estão emparelhados."
+    "unaligned": "A edição {edition} ainda não está alinhada, por isso seus elogios não estão emparelhados.",
+    "diffOnly": "Só as diferenças",
+    "diffOnlyTitle": "Mostrar só os elogios que uma edição imprime neste dia e a outra não",
+    "diffChecking": "Verificando a outra edição…",
+    "diffNone": "As duas edições imprimem os mesmos elogios neste dia."
   },
   "Markup": {
     "switch": "Anotações",

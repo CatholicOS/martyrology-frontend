@@ -1,6 +1,6 @@
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor, within } from "@/test/intl";
+import { render, screen, fireEvent, cleanup, waitFor, within, act } from "@/test/intl";
 
 const { push, signInMock } = vi.hoisted(() => ({ push: vi.fn(), signInMock: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }), Link: ({ href, children, ...p }: { href: string | { pathname: string }; children?: React.ReactNode }) => <a href={typeof href === "string" ? href : href.pathname} {...p}>{children}</a> }));
@@ -854,5 +854,99 @@ describe("Reader, the Annotations switch", () => {
       edition === EN ? named(DAY, EN) : DAY);
     renderPair();
     expect(await screen.findByRole("switch", { name: "Annotations" })).toBeInTheDocument();
+  });
+});
+
+describe("Reader, Differences only", () => {
+  const renderDiff = (mm = 10, dd = 2) =>
+    render(<Reader edition="martyrologium_romanum_1749" mm={mm} dd={dd} signedIn={false} withEdition={EN} diff />);
+  const ready = () => screen.findByRole("switch", { name: "Differences only" });
+
+  it("keeps the diff view on turning the day and on swapping", async () => {
+    const first = renderDiff();
+    await ready();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(push).toHaveBeenLastCalledWith(`/read/martyrologium_romanum_1749/10/03?with=${EN}&diff=1`);
+    first.unmount();
+    __resetReaderState();
+    renderDiff();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Swap the two editions" }));
+    expect(push).toHaveBeenLastCalledWith(`/read/${EN}/10/02?with=martyrologium_romanum_1749&diff=1`);
+  });
+
+  it("drops the diff view when the second edition is closed", async () => {
+    renderDiff();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Close the second edition" }));
+    expect(push).toHaveBeenLastCalledWith("/read/martyrologium_romanum_1749/10/02");
+  });
+
+  it("turns the diff view on from a plain comparison", async () => {
+    renderPair();
+    fireEvent.click(await ready());
+    expect(push).toHaveBeenLastCalledWith(`/read/martyrologium_romanum_1749/10/02?with=${EN}&diff=1`);
+  });
+
+  it("offers the switch only with a second edition, once both editions are known", async () => {
+    let resolve!: (v: EditionOut[]) => void;
+    vi.mocked(getEditions).mockReturnValue(new Promise((r) => { resolve = r; }));
+    renderPair();
+    await screen.findAllByText("Romae passio sancti Modesti Sardi.");
+    expect(screen.queryByRole("switch", { name: "Differences only" })).toBeNull();
+    await act(async () => resolve([
+      ed("martyrologium_romanum_1749", 1749, "la", "editio_typica_recognita", "public"),
+      ed(EN, 1914, "en", "translatio", "public"),
+    ]));
+    expect(await ready()).toBeInTheDocument();
+  });
+
+  it("does not offer the switch without a second edition", async () => {
+    render1749();
+    await screen.findByText("Romae passio sancti Modesti Sardi.");
+    expect(screen.queryByRole("switch", { name: "Differences only" })).toBeNull();
+  });
+
+  it("does not offer the switch for an unaligned edition", async () => {
+    vi.mocked(getEditions).mockResolvedValue([
+      ed("martyrologium_romanum_1749", 1749, "la", "editio_typica_recognita", "public"),
+      { ...ed(EN, 1914, "en", "translatio", "public"), aligned: false },
+    ]);
+    renderPair();
+    await screen.findByText(/not yet aligned/);
+    expect(screen.queryByRole("switch", { name: "Differences only" })).toBeNull();
+  });
+
+  it("leaves the diff view to go to a subject found by the search", async () => {
+    renderDiff();
+    await ready();
+    const box = screen.getByLabelText("Find a eulogy by subject");
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.change(box, { target: { value: "anastasia" } });
+    fireEvent.click(screen.getByRole("option", { name: "Sancta Anastasia — 25 December" }));
+    expect(push).toHaveBeenLastCalledWith(`/read/martyrologium_romanum_1749/12/25?with=${EN}`);
+  });
+
+  it("leaves the diff view for a subject found on the open day", async () => {
+    renderDiff();
+    await ready();
+    const box = screen.getByLabelText("Find a eulogy by subject");
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.change(box, { target: { value: "modest" } });
+    fireEvent.click(screen.getByRole("option", { name: "Sanctus Modestus — 2 October" }));
+    expect(push).toHaveBeenLastCalledWith(`/read/martyrologium_romanum_1749/10/02?with=${EN}`);
+  });
+
+  it("ignores diff=1 for an unaligned edition: the IDs switch stays free, and turning the day drops it", async () => {
+    vi.mocked(getEditions).mockResolvedValue([
+      ed("martyrologium_romanum_1749", 1749, "la", "editio_typica_recognita", "public"),
+      { ...ed(EN, 1914, "en", "translatio", "public"), aligned: false },
+    ]);
+    renderDiff();
+    await screen.findByText(/not yet aligned/);
+    expect(screen.getByRole("switch", { name: "IDs and notes" })).toBeEnabled();
+    expect(screen.getByRole("switch", { name: "IDs and notes" })).not.toBeChecked();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(push).toHaveBeenLastCalledWith(`/read/martyrologium_romanum_1749/10/03?with=${EN}`);
   });
 });

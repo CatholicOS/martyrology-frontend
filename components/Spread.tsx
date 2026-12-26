@@ -15,7 +15,7 @@ import { editionLang, editionTitle, type BookshelfT, languageLabel, shortName, t
 import { pageFootnotes } from "@/lib/footnotes";
 import { hasMentions } from "@/lib/mentions";
 import { pageNotes } from "@/lib/notes";
-import { buildRows, gapNote, type GapNote, type Row } from "@/lib/parallel";
+import { buildRows, diffRows, gapNote, type GapNote, type Row } from "@/lib/parallel";
 import type { EditionOut } from "@/lib/types";
 import { useDay } from "@/lib/use-day";
 import { usePlacements } from "@/lib/use-placements";
@@ -85,7 +85,7 @@ function Gap({ note, name, href }: { note: GapNote; name: string; href: (d: Day)
  * each day with no popup open.
  */
 export default function Spread({
-  a, b, editions, mm, dd, signedIn, turn, showIds = false, onMentions, markup = false,
+  a, b, editions, mm, dd, signedIn, turn, showIds: showIdsSwitch = false, onMentions, markup = false, diff = false,
 }: {
   a: string; b: string; editions: EditionOut[]; mm: number; dd: number; signedIn: boolean;
   /** Set each eulogy's canonical id above it. */
@@ -96,6 +96,8 @@ export default function Spread({
   onMentions?: (has: boolean) => void;
   /** Mark the persons and places the sheets name ("Annotations"). */
   markup?: boolean;
+  /** Show only the eulogies that differ by ID ("Differences only"), with their IDs. Aligned editions only. */
+  diff?: boolean;
 }) {
   const tShelf = useTranslations("Bookshelf");
   const t = useTranslations("Reader");
@@ -126,19 +128,40 @@ export default function Spread({
     [rows],
   );
   const placements = usePlacements(oneSided);
+  // The diff view shows the IDs, which are its point, whatever the IDs switch says.
+  const showIds = showIdsSwitch || diff;
+  // The rows the diff view keeps; null while it waits for placements, or without the diff view.
+  const kept = useMemo(() => (diff && rows ? diffRows(rows, placements, a, b, day) : null), [diff, rows, placements, a, b, day]);
   // Each sheet marks its own curators' notes (†, ††, … down the sheet) and its edition's footnotes.
   const notes = useMemo(() => {
-    const ids = (s: "a" | "b") => (rows ?? []).map((r) => (r.kind === "eulogy" ? (r[s] ?? null) : null));
+    // In the diff view, only the eulogies shown have their notes and footnotes.
+    const shown = (i: number) => !diff || (kept ?? []).includes(i);
+    const ids = (s: "a" | "b") => (rows ?? []).map((r, i) => (r.kind === "eulogy" && shown(i) ? (r[s] ?? null) : null));
     const side = (s: "a" | "b", id: string) => ({
       curators: showIds ? pageNotes(ids(s).map((e) => e?.id ?? null), id) : [],
       printed: pageFootnotes(ids(s), id),
     });
     return { a: side("a", a), b: side("b", b) };
-  }, [rows, showIds, a, b]);
-  const href = (d: Day) => dayPath(a, d, b);
+  }, [rows, showIds, a, b, diff, kept]);
+  const href = (d: Day) => dayPath(a, d, b, diff);
   // Each sheet's language, for the printed words in a place popup.
+  // The diff view's live region: mounted, at the same place, from the first render (the days loading) to the
+  // outcome, so that only its text changes and the outcome is announced. Empty, and taking no room, when rows are
+  // drawn or there is no diff (an unaligned pairing).
+  // A side settled locked, without text or failed: there is nothing to check (a retry starts loading again).
+  const settledUnread = [sa, sb].some((x) => x.kind !== "loading" && x.kind !== "ready");
+  const diffText =
+    !diff || !aligned || settledUnread ? "" : kept === null ? t("diffChecking") : kept.length === 0 ? t("diffNone") : "";
+  const diffLine = diff ? (
+    <p role="status" data-diff-status className={`text-center text-sm text-slate-600 dark:text-slate-400 ${diffText ? "mt-3" : ""}`}>
+      {diffText}
+    </p>
+  ) : null;
   const marked = (ui: ReactNode) => (
-    <MarkupProvider on={markup} langs={{ [a]: A.lang, [b]: B.lang }} page={{ edition: a, with: b }}>{ui}</MarkupProvider>
+    <MarkupProvider on={markup} langs={{ [a]: A.lang, [b]: B.lang }} page={{ edition: a, with: b }}>
+      {ui}
+      {diffLine}
+    </MarkupProvider>
   );
 
   const unaligned = [A, B].filter((s) => s.meta?.aligned === false);
@@ -197,16 +220,17 @@ export default function Spread({
         <>
           <DayTitle day={d} heading={dateHeading(day, s.lang)} edition={s.id} />
           <p className={styles.caption}>{s.caption}</p>
-          <Rubricae day={d} after={null} />
+          {!diff && <Rubricae day={d} after={null} />}
         </>
       );
     }
     if (r.kind === "conclusio") {
       const n = notes[side];
-      if (!d.conclusio && n.curators.length === 0 && n.printed.length === 0) return null;
+      const conclusio = diff ? null : d.conclusio;
+      if (!conclusio && n.curators.length === 0 && n.printed.length === 0) return null;
       return (
         <>
-          {d.conclusio && <Conclusio text={d.conclusio} />}
+          {conclusio && <Conclusio text={conclusio} />}
           <PrintedFootnotes notes={n.printed} lang={s.lang} edition={s.id} />
           <CuratorNotes notes={n.curators} edition={s.id} />
         </>
@@ -231,29 +255,35 @@ export default function Spread({
         ) : (
           <Gap note={note!} name={s.name} href={href} />
         )}
-        {e?.id && <Rubricae day={d} after={e.id} />}
+        {e?.id && !diff && <Rubricae day={d} after={e.id} />}
       </>
     );
   };
 
+  // The rows drawn, by their own index: all of them, or in the diff view the heading, the rows kept and the notes.
+  const last = rows.length - 1;
+  const drawn = !diff ? rows.map((_, i) => i) : kept === null || kept.length === 0 ? [0] : [0, ...kept, last];
+
   return marked(
     <div className={turnClass}>
       {notice}
-      <div className={styles.spread} style={{ "--rows": rows.length } as CSSProperties}>
+      <div className={styles.spread} style={{ "--rows": drawn.length } as CSSProperties}>
         <PrefetchEntities elogia={[...days.a.elogia, ...days.b.elogia]} />
         <div className={`${styles.sheet} ${styles.sheetA}`} aria-hidden />
         <div className={`${styles.sheet} ${styles.sheetB}`} aria-hidden />
-        {rows.map((r, i) => {
-          const edge = i === 0 ? styles.first : i === rows.length - 1 ? styles.last : "";
-          const style = { "--row": i + 1 } as CSSProperties;
+        {drawn.map((i, k) => {
+          const r = rows[i];
+          // A heading drawn alone (the diff view checking, or finding nothing) both opens and closes the sheet.
+          const edge = [k === 0 && styles.first, k === drawn.length - 1 && styles.last].filter(Boolean).join(" ");
+          const style = { "--row": k + 1 } as CSSProperties;
           const cellA = cell(r, i, "a");
           const cellB = cell(r, i, "b");
           return (
             <Fragment key={i}>
-              <div className={`${styles.cellA} ${edge}`} style={style} data-row={i + 1} data-side="a" lang={A.lang}>
+              <div className={`${styles.cellA} ${edge}`} style={style} data-row={k + 1} data-side="a" lang={A.lang}>
                 {cellA}
               </div>
-              <div className={`${styles.cellB} ${cellB ? styles.ruled : ""} ${edge}`} style={style} data-row={i + 1} data-side="b" lang={B.lang}>
+              <div className={`${styles.cellB} ${cellB ? styles.ruled : ""} ${edge}`} style={style} data-row={k + 1} data-side="b" lang={B.lang}>
                 {cellB}
               </div>
             </Fragment>

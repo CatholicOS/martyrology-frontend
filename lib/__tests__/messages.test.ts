@@ -15,10 +15,19 @@ const args = (m: string) => [...new Set([...m.matchAll(/\{\s*(\w+)\s*[,}]/g)].ma
 
 const en = flat(load("en"));
 
+describe("the Portuguese messages", () => {
+  it("say the diff view is checking in Brazilian Portuguese, like the rest of the file", () => {
+    expect(flat(load("pt"))["Reader.diffChecking"]).toBe("Verificando a outra edição…");
+  });
+});
+
 describe("messages", () => {
   for (const l of LOCALES.filter((x) => x !== "en")) {
     const other = flat(load(l));
     it(`${l} has exactly the English keys`, () => expect(Object.keys(other).sort()).toEqual(Object.keys(en).sort()));
+    it(`${l} sets the comparison's diff view strings with typographic apostrophes`, () => {
+      for (const k of Object.keys(other).filter((k) => k.startsWith("Reader.diff"))) expect([k, other[k]]).not.toEqual([k, expect.stringContaining("'")]);
+    });
     it(`${l} keeps every ICU argument`, () => {
       for (const k of Object.keys(en)) expect([k, args(other[k] ?? "")]).toEqual([k, args(en[k])]);
     });

@@ -21,4 +21,10 @@ describe("TodayRedirect", () => {
     expect(replace).toHaveBeenLastCalledWith("/read/martyrologium_romanum_1749/10/02?with=martyrologium_romanum_2004");
     vi.useRealTimers();
   });
+
+  it("keeps the comparison's diff view", () => {
+    render(<TodayRedirect edition="martyrologium_romanum_1749" withEdition="martyrologium_romanum_2004" diff />);
+    expect(replace).toHaveBeenLastCalledWith("/read/martyrologium_romanum_1749/10/02?with=martyrologium_romanum_2004&diff=1");
+    vi.useRealTimers();
+  });
 });

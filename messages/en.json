@@ -135,7 +135,11 @@
     "gapEntry": "n. {entry}",
     "gapAbove": "above",
     "gapBelow": "below",
-    "unaligned": "The {edition} edition is not yet aligned, so its eulogies are not matched."
+    "unaligned": "The {edition} edition is not yet aligned, so its eulogies are not matched.",
+    "diffOnly": "Differences only",
+    "diffOnlyTitle": "Show only the eulogies one edition prints on this day and the other does not",
+    "diffChecking": "Checking the other edition…",
+    "diffNone": "Both editions print the same eulogies on this day."
   },
   "Markup": {
     "switch": "Annotations",

@@ -56,7 +56,7 @@ describe("/read/<edition>/names", () => {
   it("hands the index the reader's day and comparison it was opened from", async () => {
     const searchParams = Promise.resolve({ day: "10-02", with: "martyrologium_romanum_1914_en_unofficial" });
     render(await NamesRoute({ ...params(LA.edition_id), searchParams }));
-    expect(indexProps.mock.lastCall![0].back).toEqual({ day: { mm: 10, dd: 2 }, with: "martyrologium_romanum_1914_en_unofficial" });
+    expect(indexProps.mock.lastCall![0].back).toEqual({ day: { mm: 10, dd: 2 }, with: "martyrologium_romanum_1914_en_unofficial", diff: false });
     render(await NamesLetterRoute({ params: Promise.resolve({ locale: "en", edition: LA.edition_id, letter: "b" }), searchParams }));
     expect(indexProps.mock.lastCall![0].back.with).toBe("martyrologium_romanum_1914_en_unofficial");
   });

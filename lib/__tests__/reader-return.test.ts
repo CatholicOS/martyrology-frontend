@@ -14,7 +14,7 @@ describe("the reader's way back from a view", () => {
   });
 
   it("reads back what it carried, and drops what is not a single valid day or another edition", () => {
-    expect(parseReturn({ day: "10-02", with: EN }, ED)).toEqual({ day: { mm: 10, dd: 2 }, with: EN });
+    expect(parseReturn({ day: "10-02", with: EN }, ED)).toEqual({ day: { mm: 10, dd: 2 }, with: EN, diff: false });
     expect(parseReturn(undefined, ED)).toEqual(NO_RETURN);
     expect(parseReturn({ day: "02-30" }, ED).day).toBeNull();
     expect(parseReturn({ day: "2-3" }, ED).day).toBeNull();
@@ -29,5 +29,15 @@ describe("the reader's way back from a view", () => {
     expect(readerHref(ED, { day: { mm: 10, dd: 2 }, with: null })).toBe(`/read/${ED}/10/02`);
     expect(readerHref(ED, NO_RETURN)).toBe(`/read/${ED}`);
     expect(readerHref(ED, { day: null, with: EN })).toBe(`/read/${ED}?with=${EN}`);
+  });
+
+  it("carries the comparison's diff view, only with a comparison", () => {
+    expect(returnQuery({ day: { mm: 10, dd: 4 }, with: EN, diff: true })).toBe(`?day=10-04&with=${EN}&diff=1`);
+    expect(returnQuery({ day: { mm: 10, dd: 4 }, with: null, diff: true })).toBe("?day=10-04");
+    expect(parseReturn({ with: EN, diff: "1" }, ED).diff).toBe(true);
+    expect(parseReturn({ diff: "1" }, ED).diff).toBe(false);
+    expect(parseReturn({ with: EN, diff: "yes" }, ED).diff).toBe(false);
+    expect(readerHref(ED, { day: null, with: EN, diff: true })).toBe(`/read/${ED}?with=${EN}&diff=1`);
+    expect(readerHref(ED, { day: { mm: 10, dd: 4 }, with: EN, diff: true })).toBe(`/read/${ED}/10/04?with=${EN}&diff=1`);
   });
 });

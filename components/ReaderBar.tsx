@@ -11,12 +11,12 @@ import { findSubject, matchSubjects, type SubjectOption } from "@/lib/subjects";
 const control = "rounded border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** A switch of the reader bar: a checkbox announced as a switch, drawn as a sliding knob. */
-function Switch({ id, label, title, checked, onChange }: {
-  id: string; label: string; title: string; checked: boolean; onChange: (on: boolean) => void;
+function Switch({ id, label, title, checked, onChange, disabled = false }: {
+  id: string; label: string; title: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-1.5 text-sm" title={title}>
-      <input id={id} type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className={`flex items-center gap-1.5 text-sm ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`} title={title}>
+      <input id={id} type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span
         aria-hidden
         className={
@@ -153,6 +153,9 @@ export default function ReaderBar({
   markupAvailable,
   markup,
   onMarkup,
+  diffAvailable = false,
+  diff = false,
+  onDiff = () => undefined,
 }: {
   edition: string;
   day: Day;
@@ -172,12 +175,17 @@ export default function ReaderBar({
   markupAvailable: boolean;
   markup: boolean;
   onMarkup: (on: boolean) => void;
+  /** Whether the comparison can show only its differences: a second edition, both aligned. */
+  diffAvailable?: boolean;
+  /** The comparison shows only the eulogies that differ by ID ("Differences only"), with their IDs. */
+  diff?: boolean;
+  onDiff?: (on: boolean) => void;
 }) {
   const t = useTranslations("Reader");
   const tm = useTranslations("Markup");
   const format = useFormatter();
   // The views carry the day and the comparison, so that their links back to the reader return here.
-  const view = (path: string) => `/read/${encodeURIComponent(edition)}/${path}${returnQuery({ day, with: compareWith })}`;
+  const view = (path: string) => `/read/${encodeURIComponent(edition)}/${path}${returnQuery({ day, with: compareWith, diff })}`;
   return (
     <div className="mb-4 flex flex-col gap-3 px-4 sm:px-0">
       {/* First, like breadcrumbs: the shelf, then the edition's other views, each marked as leading away. */}
@@ -227,6 +235,11 @@ export default function ReaderBar({
         {compareWith && (
           <button type="button" id="reader-close" className={`${control} col-start-2 row-start-2`} aria-label={t("closeSecond")} onClick={() => onCompare(null, "reader-with")}>×</button>
         )}
+        {diffAvailable && (
+          <div className="col-span-3 col-start-1 row-start-3 sm:ml-2">
+            <Switch id="reader-diff" label={t("diffOnly")} title={t("diffOnlyTitle")} checked={diff} onChange={onDiff} />
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="reader-month">{t("month")}</label>
@@ -254,7 +267,8 @@ export default function ReaderBar({
       </div>
       {/* The switches, on a row of their own. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Switch id="reader-ids" label={t("ids")} title={t("showIdsTitle")} checked={showIds} onChange={onShowIds} />
+        {/* The diff view shows the IDs, which are its point: the switch is drawn on, and left alone, while it is on. */}
+        <Switch id="reader-ids" label={t("ids")} title={t("showIdsTitle")} checked={showIds || diff} onChange={onShowIds} disabled={diff} />
         {markupAvailable && (
           <Switch id="reader-markup" label={tm("switch")} title={tm("switchTitle")} checked={markup} onChange={onMarkup} />
         )}

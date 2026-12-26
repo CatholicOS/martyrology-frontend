@@ -41,11 +41,11 @@ describe("/read routes", () => {
     const { render } = await import("@testing-library/react");
     const route = (w?: string) => EditionRoute({ ...params({ edition: "martyrologium_romanum_1749" }), searchParams: Promise.resolve(w ? { with: w } : {}) });
     render(await route("martyrologium_romanum_2004"));
-    expect(todayProps).toHaveBeenLastCalledWith({ edition: "martyrologium_romanum_1749", withEdition: "martyrologium_romanum_2004" });
+    expect(todayProps).toHaveBeenLastCalledWith({ edition: "martyrologium_romanum_1749", withEdition: "martyrologium_romanum_2004", diff: false });
     render(await route("martyrologium_romanum_1749"));
-    expect(todayProps).toHaveBeenLastCalledWith({ edition: "martyrologium_romanum_1749", withEdition: null });
+    expect(todayProps).toHaveBeenLastCalledWith({ edition: "martyrologium_romanum_1749", withEdition: null, diff: false });
     render(await route());
-    expect(todayProps).toHaveBeenLastCalledWith({ edition: "martyrologium_romanum_1749", withEdition: null });
+    expect(todayProps).toHaveBeenLastCalledWith({ edition: "martyrologium_romanum_1749", withEdition: null, diff: false });
   });
 
   it("renders a valid day, including 29 February", async () => {
@@ -103,5 +103,23 @@ describe("/read routes", () => {
     const single = await DayRoute(withParams(P, {}));
     const paired = await DayRoute(withParams(P, { with: "martyrologium_romanum_1749" }));
     expect(readerKey(single)).not.toEqual(readerKey(paired));
+  });
+
+  it("hands the reader the diff view only with a pairing, and keys it apart", async () => {
+    const reader = (el: unknown) => (el as { props: { children: { key: string; props: { diff: boolean } } } }).props.children;
+    const paired = reader(await DayRoute(withParams(P, { with: "martyrologium_romanum_1749" })));
+    const diff = reader(await DayRoute(withParams(P, { with: "martyrologium_romanum_1749", diff: "1" })));
+    expect(paired.props.diff).toBe(false);
+    expect(diff.props.diff).toBe(true);
+    expect(diff.key).not.toEqual(paired.key);
+    expect(reader(await DayRoute(withParams(P, { diff: "1" }))).props.diff).toBe(false);
+    expect(reader(await DayRoute(withParams(P, { with: "martyrologium_romanum_1749", diff: "yes" }))).props.diff).toBe(false);
+  });
+
+  it("hands today's page the diff view with its pairing", async () => {
+    const { render } = await import("@testing-library/react");
+    render(await EditionRoute({ ...params({ edition: "martyrologium_romanum_1749" }),
+      searchParams: Promise.resolve({ with: "martyrologium_romanum_2004", diff: "1" }) }));
+    expect(todayProps).toHaveBeenLastCalledWith({ edition: "martyrologium_romanum_1749", withEdition: "martyrologium_romanum_2004", diff: true });
   });
 });

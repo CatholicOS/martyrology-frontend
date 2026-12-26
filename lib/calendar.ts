@@ -49,9 +49,14 @@ export function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-export function dayPath(edition: string, d: Day, withEdition?: string | null): string {
+export function dayPath(edition: string, d: Day, withEdition?: string | null, diff = false): string {
   const path = `/read/${encodeURIComponent(edition)}/${pad2(d.mm)}/${pad2(d.dd)}`;
-  return withEdition ? `${path}?with=${encodeURIComponent(withEdition)}` : path;
+  return withEdition ? `${path}${compareQuery(withEdition, diff)}` : path;
+}
+
+/** `?with=` and, for the comparison's diff view ("Differences only"), `&diff=1`. */
+export function compareQuery(withEdition: string, diff = false): string {
+  return `?with=${encodeURIComponent(withEdition)}${diff ? "&diff=1" : ""}`;
 }
 
 export function monthName(mm: number, lang: Lang): string {

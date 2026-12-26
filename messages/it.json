@@ -135,7 +135,11 @@
     "gapEntry": "n. {entry}",
     "gapAbove": "sopra",
     "gapBelow": "sotto",
-    "unaligned": "L’edizione {edition} non è ancora allineata, perciò i suoi elogi non sono abbinati."
+    "unaligned": "L’edizione {edition} non è ancora allineata, perciò i suoi elogi non sono abbinati.",
+    "diffOnly": "Solo le differenze",
+    "diffOnlyTitle": "Mostra solo gli elogi che un’edizione stampa in questo giorno e l’altra no",
+    "diffChecking": "Verifica dell’altra edizione…",
+    "diffNone": "Le due edizioni stampano gli stessi elogi in questo giorno."
   },
   "Markup": {
     "switch": "Annotazioni",

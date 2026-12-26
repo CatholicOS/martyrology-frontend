@@ -12,7 +12,7 @@ vi.mock("@/lib/api", () => {
 
 import styles from "@/components/page.module.css";
 import Spread from "@/components/Spread";
-import { getDay, getElogium } from "@/lib/api";
+import { ApiError, getDay, getElogium } from "@/lib/api";
 import { __resetPlacements } from "@/lib/use-placements";
 import type { DayOut, EditionOut, ElogiumOut } from "@/lib/types";
 
@@ -217,5 +217,109 @@ describe("Spread", () => {
     const lists = screen.getAllByRole("complementary", { name: "Footnotes" });
     expect(lists.map((l) => l.closest("[data-side]")!.getAttribute("data-side"))).toEqual(["a"]);
     expect(screen.getByRole("link", { name: "Footnote 1" })).toHaveAttribute("href", `#fn-${A}-mr:x-1`);
+  });
+});
+
+describe("Spread diff view", () => {
+  const absent = (id: string) => ({ id, subject: {}, anchor_day: "10-04", deprecated: false, editions: {} });
+
+  it("shows only the eulogy the other edition does not print, with its ID", async () => {
+    serve({ [A]: day(A, [el("mr:x", 1, "Sancti X."), el("mr:w", 2, "Sancti W.")]), [B]: day(B, [el("mr:x", 4, "Sancti X antiqui.")]) });
+    vi.mocked(getElogium).mockResolvedValue(absent("mr:w"));
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    expect(await screen.findByText("Sancti W.")).toBeInTheDocument();
+    expect((await screen.findByText(/not in/)).closest("p")).toHaveTextContent("[not in 1749]");
+    expect(screen.queryByText("Sancti X.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sancti X antiqui.")).not.toBeInTheDocument();
+    expect(screen.getByText("mr:w")).toBeInTheDocument();
+  });
+
+  it("links an elsewhere note to the other day, keeping the diff view", async () => {
+    serve({ [A]: day(A, [el("mr:w", 2, "Sancti W.")]), [B]: day(B, []) });
+    vi.mocked(getElogium).mockResolvedValue({ id: "mr:w", subject: {}, anchor_day: "10-05", deprecated: false,
+      editions: { [B]: { day_printed: "10-05", entry: 3, asterisk: false, unnumbered: false, text: null } } });
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    expect(await screen.findByRole("link", { name: /5 October, n\. 3/ })).toHaveAttribute("href", `/en/read/${A}/10/05?with=${B}&diff=1`);
+  });
+
+  it("says when both editions print the same eulogies", async () => {
+    serve({ [A]: day(A, [el("mr:x", 1, "Sancti X."), el("mr:y", 2, "Sancti Y.")]), [B]: day(B, [el("mr:y", 1, "Sancti Y antiqui."), el("mr:x", 2, "Sancti X antiqui.")]) });
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    expect(await screen.findByText("Both editions print the same eulogies on this day.")).toBeInTheDocument();
+    expect(screen.queryByText("Sancti X.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sancti Y antiqui.")).not.toBeInTheDocument();
+  });
+
+  it("says it is checking while placements load", async () => {
+    serve({ [A]: day(A, [el("mr:w", 2, "Sancti W.")]), [B]: day(B, []) });
+    vi.mocked(getElogium).mockReturnValue(new Promise(() => {}));
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Checking the other edition…");
+    expect(screen.queryByText("Sancti W.")).not.toBeInTheDocument();
+  });
+
+  it("keeps the day heading but not the rubrics or the conclusio", async () => {
+    const b = { ...day(B, [el("mr:x", 4, "Romae passio sancti X.")]), rubricae: [{ after: "mr:x", text: "Quod sequitur legitur." }] };
+    serve({ [A]: day(A, [el("mr:x", 1, "Romae sancti X."), el("mr:w", 2, "Sancti W.")]), [B]: b });
+    vi.mocked(getElogium).mockResolvedValue(absent("mr:w"));
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    await screen.findByText("Sancti W.");
+    expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Quod sequitur legitur.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Et alibi/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the curators' notes of the eulogies shown", async () => {
+    serve({
+      [A]: day(A, [el("mr:0104-ferreolus-ucetiae", 4, "Sancti Ferreoli."), el("mr:x", 5, "Sancti X.")]),
+      [B]: day(B, [el("mr:x", 1, "Sancti X, 1749."), el("mr:0220-eleutherius-et-socii", 3, "In Perside sancti Eleutherii.")]),
+    });
+    vi.mocked(getElogium).mockImplementation(async (id: string) => absent(id) as never);
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    await screen.findByText("Sancti Ferreoli.");
+    expect(screen.queryByText("Sancti X.")).not.toBeInTheDocument();
+    const notes = screen.getAllByRole("complementary", { name: "Editorial notes" });
+    expect(notes.map((n) => n.closest("[data-side]")!.getAttribute("data-side"))).toEqual(["a", "b"]);
+  });
+
+  it("announces the outcome of the check in the same status line", async () => {
+    serve({ [A]: day(A, [el("mr:x", 1, "Sancti X.")]), [B]: day(B, [el("mr:x", 2, "Sancti X antiqui.")]) });
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Both editions print the same eulogies on this day.");
+  });
+
+  it("closes the sheet under its heading when the heading is all it draws", async () => {
+    serve({ [A]: day(A, [el("mr:x", 1, "Sancti X.")]), [B]: day(B, [el("mr:x", 2, "Sancti X antiqui.")]) });
+    const { container } = render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    await screen.findByText("Both editions print the same eulogies on this day.");
+    const cell = container.querySelector('[data-row="1"][data-side="a"]')!;
+    expect(cell).toHaveClass(styles.first);
+    expect(cell).toHaveClass(styles.last);
+  });
+
+  it("keeps one status line mounted from loading to the outcome, so the outcome is announced", async () => {
+    let resolveA!: (d: DayOut) => void;
+    vi.mocked(getDay).mockImplementation((edition: string) =>
+      edition === A ? new Promise<DayOut>((r) => { resolveA = r; }) : Promise.resolve(day(B, [el("mr:x", 2, "Sancti X antiqui.")])));
+    const { container } = render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    const status = container.querySelector("[data-diff-status]")!;
+    expect(status).not.toBeNull();
+    expect(status).toHaveAttribute("role", "status");
+    await act(async () => resolveA(day(A, [el("mr:x", 1, "Sancti X.")])));
+    await waitFor(() => expect(status).toHaveTextContent("Both editions print the same eulogies on this day."));
+    expect(status).toBeInTheDocument();
+    expect(status).not.toHaveClass("empty:hidden");
+  });
+
+  it("stops saying it is checking when a side cannot be read", async () => {
+    vi.mocked(getDay).mockImplementation(async (edition: string) => {
+      if (edition === A) throw new ApiError(502, "API unreachable");
+      return day(B, [el("mr:x", 2, "Sancti X antiqui.")]);
+    });
+    const { container } = render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    await screen.findByRole("button", { name: "Retry" });
+    const status = container.querySelector("[data-diff-status]")!;
+    expect(status).toBeInTheDocument();
+    expect(status).toHaveTextContent(/^$/);
   });
 });

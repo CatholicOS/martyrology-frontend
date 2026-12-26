@@ -115,3 +115,21 @@ export function gapNote(rows: Row[], index: number, emptyEdition: string, placem
   if (mm === day.mm && dd === day.dd) return null;
   return { kind: "elsewhere", day: { mm, dd }, entry: p.unnumbered ? null : p.entry, asterisk: p.asterisk };
 }
+
+/**
+ * The comparison's diff view ("Differences only"): the rows, by index, of the eulogies one edition prints on this
+ * day and the other prints on another day or not at all. Paired rows, reorderings (`moved`), twins (printed on this
+ * day under another ID: no note), the titulus and the conclusio are left out. Null while a one-sided eulogy's
+ * placements are not known yet. Indices are the rows' own: notes and footnotes are placed by them.
+ */
+export function diffRows(rows: Row[], placements: Placements, a: string, b: string, day: Day): number[] | null {
+  const kept: number[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.kind !== "eulogy" || (r.a && r.b)) continue;
+    const note = gapNote(rows, i, r.a ? b : a, placements, day);
+    if (note?.kind === "pending") return null;
+    if (note?.kind === "absent" || note?.kind === "elsewhere") kept.push(i);
+  }
+  return kept;
+}
