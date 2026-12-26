@@ -145,8 +145,20 @@ export default function Spread({
   }, [rows, showIds, a, b, diff, kept]);
   const href = (d: Day) => dayPath(a, d, b, diff);
   // Each sheet's language, for the printed words in a place popup.
+  // The diff view's live region: mounted, at the same place, from the first render (the days loading) to the
+  // outcome, so that only its text changes and the outcome is announced. Empty, and taking no room, when rows are
+  // drawn or there is no diff (an unaligned pairing).
+  const diffText = !diff || !aligned ? "" : kept === null ? t("diffChecking") : kept.length === 0 ? t("diffNone") : "";
+  const diffLine = diff ? (
+    <p role="status" data-diff-status className={`text-center text-sm text-slate-600 dark:text-slate-400 ${diffText ? "mt-3" : ""}`}>
+      {diffText}
+    </p>
+  ) : null;
   const marked = (ui: ReactNode) => (
-    <MarkupProvider on={markup} langs={{ [a]: A.lang, [b]: B.lang }} page={{ edition: a, with: b }}>{ui}</MarkupProvider>
+    <MarkupProvider on={markup} langs={{ [a]: A.lang, [b]: B.lang }} page={{ edition: a, with: b }}>
+      {ui}
+      {diffLine}
+    </MarkupProvider>
   );
 
   const unaligned = [A, B].filter((s) => s.meta?.aligned === false);
@@ -248,12 +260,6 @@ export default function Spread({
   // The rows drawn, by their own index: all of them, or in the diff view the heading, the rows kept and the notes.
   const last = rows.length - 1;
   const drawn = !diff ? rows.map((_, i) => i) : kept === null || kept.length === 0 ? [0] : [0, ...kept, last];
-  // One live region for the whole check, so that its outcome is announced; empty once rows are drawn.
-  const diffLine = diff ? (
-    <p role="status" className="mt-3 text-center text-sm text-slate-600 empty:hidden dark:text-slate-400">
-      {kept === null ? t("diffChecking") : kept.length === 0 ? t("diffNone") : ""}
-    </p>
-  ) : null;
 
   return marked(
     <div className={turnClass}>
@@ -281,7 +287,6 @@ export default function Spread({
           );
         })}
       </div>
-      {diffLine}
     </div>,
   );
 }

@@ -296,4 +296,18 @@ describe("Spread diff view", () => {
     expect(cell).toHaveClass(styles.first);
     expect(cell).toHaveClass(styles.last);
   });
+
+  it("keeps one status line mounted from loading to the outcome, so the outcome is announced", async () => {
+    let resolveA!: (d: DayOut) => void;
+    vi.mocked(getDay).mockImplementation((edition: string) =>
+      edition === A ? new Promise<DayOut>((r) => { resolveA = r; }) : Promise.resolve(day(B, [el("mr:x", 2, "Sancti X antiqui.")])));
+    const { container } = render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    const status = container.querySelector("[data-diff-status]")!;
+    expect(status).not.toBeNull();
+    expect(status).toHaveAttribute("role", "status");
+    await act(async () => resolveA(day(A, [el("mr:x", 1, "Sancti X.")])));
+    await waitFor(() => expect(status).toHaveTextContent("Both editions print the same eulogies on this day."));
+    expect(status).toBeInTheDocument();
+    expect(status).not.toHaveClass("empty:hidden");
+  });
 });
