@@ -281,4 +281,19 @@ describe("Spread diff view", () => {
     const notes = screen.getAllByRole("complementary", { name: "Editorial notes" });
     expect(notes.map((n) => n.closest("[data-side]")!.getAttribute("data-side"))).toEqual(["a", "b"]);
   });
+
+  it("announces the outcome of the check in the same status line", async () => {
+    serve({ [A]: day(A, [el("mr:x", 1, "Sancti X.")]), [B]: day(B, [el("mr:x", 2, "Sancti X antiqui.")]) });
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Both editions print the same eulogies on this day.");
+  });
+
+  it("closes the sheet under its heading when the heading is all it draws", async () => {
+    serve({ [A]: day(A, [el("mr:x", 1, "Sancti X.")]), [B]: day(B, [el("mr:x", 2, "Sancti X antiqui.")]) });
+    const { container } = render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    await screen.findByText("Both editions print the same eulogies on this day.");
+    const cell = container.querySelector('[data-row="1"][data-side="a"]')!;
+    expect(cell).toHaveClass(styles.first);
+    expect(cell).toHaveClass(styles.last);
+  });
 });

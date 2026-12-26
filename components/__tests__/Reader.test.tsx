@@ -936,4 +936,17 @@ describe("Reader, Differences only", () => {
     fireEvent.click(screen.getByRole("option", { name: "Sanctus Modestus — 2 October" }));
     expect(push).toHaveBeenLastCalledWith(`/read/martyrologium_romanum_1749/10/02?with=${EN}`);
   });
+
+  it("ignores diff=1 for an unaligned edition: the IDs switch stays free, and turning the day drops it", async () => {
+    vi.mocked(getEditions).mockResolvedValue([
+      ed("martyrologium_romanum_1749", 1749, "la", "editio_typica_recognita", "public"),
+      { ...ed(EN, 1914, "en", "translatio", "public"), aligned: false },
+    ]);
+    renderDiff();
+    await screen.findByText(/not yet aligned/);
+    expect(screen.getByRole("switch", { name: "IDs and notes" })).toBeEnabled();
+    expect(screen.getByRole("switch", { name: "IDs and notes" })).not.toBeChecked();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(push).toHaveBeenLastCalledWith(`/read/martyrologium_romanum_1749/10/03?with=${EN}`);
+  });
 });

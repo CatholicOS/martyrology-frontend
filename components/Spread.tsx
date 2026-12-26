@@ -248,10 +248,11 @@ export default function Spread({
   // The rows drawn, by their own index: all of them, or in the diff view the heading, the rows kept and the notes.
   const last = rows.length - 1;
   const drawn = !diff ? rows.map((_, i) => i) : kept === null || kept.length === 0 ? [0] : [0, ...kept, last];
-  const diffLine = !diff ? null : kept === null ? (
-    <p role="status" className="mt-3 text-center text-sm text-slate-600 dark:text-slate-400">{t("diffChecking")}</p>
-  ) : kept.length === 0 ? (
-    <p className="mt-3 text-center text-sm text-slate-600 dark:text-slate-400">{t("diffNone")}</p>
+  // One live region for the whole check, so that its outcome is announced; empty once rows are drawn.
+  const diffLine = diff ? (
+    <p role="status" className="mt-3 text-center text-sm text-slate-600 empty:hidden dark:text-slate-400">
+      {kept === null ? t("diffChecking") : kept.length === 0 ? t("diffNone") : ""}
+    </p>
   ) : null;
 
   return marked(
@@ -263,7 +264,8 @@ export default function Spread({
         <div className={`${styles.sheet} ${styles.sheetB}`} aria-hidden />
         {drawn.map((i, k) => {
           const r = rows[i];
-          const edge = k === 0 ? styles.first : k === drawn.length - 1 ? styles.last : "";
+          // A heading drawn alone (the diff view checking, or finding nothing) both opens and closes the sheet.
+          const edge = [k === 0 && styles.first, k === drawn.length - 1 && styles.last].filter(Boolean).join(" ");
           const style = { "--row": k + 1 } as CSSProperties;
           const cellA = cell(r, i, "a");
           const cellB = cell(r, i, "b");

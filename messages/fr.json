@@ -137,8 +137,8 @@
     "gapBelow": "plus bas",
     "unaligned": "L’édition {edition} n’est pas encore alignée : ses éloges ne sont donc pas appariés.",
     "diffOnly": "Différences seulement",
-    "diffOnlyTitle": "N'afficher que les éloges qu'une édition imprime ce jour-là et l'autre non",
-    "diffChecking": "Vérification de l'autre édition…",
+    "diffOnlyTitle": "N’afficher que les éloges qu’une édition imprime ce jour-là et l’autre non",
+    "diffChecking": "Vérification de l’autre édition…",
     "diffNone": "Les deux éditions impriment les mêmes éloges ce jour-là."
   },
   "Markup": {

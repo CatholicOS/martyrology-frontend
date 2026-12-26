@@ -163,7 +163,7 @@ function scrollsPage(e: KeyboardEvent): boolean {
 }
 
 export default function Reader({
-  edition, mm, dd, signedIn, withEdition = null, diff = false,
+  edition, mm, dd, signedIn, withEdition = null, diff: diffAsked = false,
 }: {
   edition: string; mm: number; dd: number; signedIn: boolean; withEdition?: string | null;
   /** The comparison shows only the eulogies that differ by ID (`diff=1`, only with `withEdition`). */
@@ -182,6 +182,9 @@ export default function Reader({
   // A fresh object per search, so finding the same eulogy twice scrolls to it again.
   const [target, setTarget] = useState<{ id: string } | null>(() => (pendingTarget ? { id: pendingTarget } : null));
   const [showIds, setShowIds] = useShowIds();
+  // The diff view asked for (diff=1), unless an edition of the pairing is known to be unaligned: it has no diff.
+  // Before the editions load it is kept, so navigating meanwhile does not drop it.
+  const diff = diffAsked && !!withEdition && ![edition, withEdition].some((id) => editions.find((e) => e.edition_id === id)?.aligned === false);
   const [markup, setMarkup] = useMarkupSwitch();
   // Whether the day on screen names anyone or anywhere (either column of a spread): the switch shows only then.
   const [named, setNamed] = useState(false);
