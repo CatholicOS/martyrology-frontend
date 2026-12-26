@@ -135,7 +135,11 @@
     "gapEntry": "Nr. {entry}",
     "gapAbove": "oben",
     "gapBelow": "unten",
-    "unaligned": "Die Ausgabe {edition} ist noch nicht abgeglichen, daher sind ihre Elogien nicht zugeordnet."
+    "unaligned": "Die Ausgabe {edition} ist noch nicht abgeglichen, daher sind ihre Elogien nicht zugeordnet.",
+    "diffOnly": "Nur Unterschiede",
+    "diffOnlyTitle": "Nur die Elogien zeigen, die eine Ausgabe an diesem Tag druckt und die andere nicht",
+    "diffChecking": "Die andere Ausgabe wird geprüft …",
+    "diffNone": "Beide Ausgaben drucken an diesem Tag dieselben Elogien."
   },
   "Markup": {
     "switch": "Annotationen",
