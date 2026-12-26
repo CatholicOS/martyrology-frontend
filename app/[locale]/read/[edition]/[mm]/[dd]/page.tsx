@@ -45,12 +45,14 @@ export default async function DayRoute({ params, searchParams }: { params: Param
   // A `with` that is present but not a single known edition other than this one is dropped from the URL.
   const present = (await rawWith(searchParams)) !== undefined;
   if (present && (w === null || w === edition || !(await editionExists(w)))) redirect({ href: dayPath(edition, day), locale: locale as Locale });
+  // The comparison's diff view ("Differences only"): only `diff=1`, and only with a pairing.
+  const diff = w !== null && (await searchParams)?.diff === "1";
   const viewer = await getViewer();
   return (
     // Phones: no side margin, the page runs edge to edge (the reader bar keeps its own inset).
     <main className={w ? "mx-auto max-w-7xl py-4 sm:p-4" : "mx-auto max-w-5xl py-4 sm:p-4"}>
       {/* key: remount on every navigation, query-only ones included; Reader's navigation guard and turn snapshot assume it */}
-      <Reader key={`${edition}/${mm}/${dd}?with=${w ?? ""}`} edition={edition} mm={day.mm} dd={day.dd} signedIn={viewer.signedIn} withEdition={w} />
+      <Reader key={`${edition}/${mm}/${dd}?with=${w ?? ""}${diff ? "&diff=1" : ""}`} edition={edition} mm={day.mm} dd={day.dd} signedIn={viewer.signedIn} withEdition={w} diff={diff} />
     </main>
   );
 }

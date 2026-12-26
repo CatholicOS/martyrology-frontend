@@ -49,7 +49,8 @@ export default function PlacesIndex({ edition, title, index, letter, lang, back 
             const day = `${line.day.dd} ${interfaceMonth(format, line.day.mm)}`;
             return (
               <li key={line.key}>
-                {/* Named with its eulogy too: the page has thousands of day links. */}
+                {/* Named with its eulogy too: the page has thousands of day links. The comparison is kept, not its diff
+                    view: the eulogy linked to may be one both editions print, which that view hides. */}
                 <Link href={`${dayPath(edition, line.day, back.with)}#${line.id}`} aria-label={`${day} · ${line.subject}`} className="underline">
                   {day}
                 </Link>

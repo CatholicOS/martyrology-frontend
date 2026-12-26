@@ -53,3 +53,11 @@ describe("dayPath with a second edition", () => {
     );
   });
 });
+
+describe("dayPath with the diff view", () => {
+  it("adds diff=1 only with a second edition", () => {
+    expect(dayPath("a", { mm: 1, dd: 2 }, "b", true)).toBe("/read/a/01/02?with=b&diff=1");
+    expect(dayPath("a", { mm: 1, dd: 2 }, null, true)).toBe("/read/a/01/02");
+    expect(dayPath("a", { mm: 1, dd: 2 }, "b", false)).toBe("/read/a/01/02?with=b");
+  });
+});

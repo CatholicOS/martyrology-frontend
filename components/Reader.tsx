@@ -163,8 +163,12 @@ function scrollsPage(e: KeyboardEvent): boolean {
 }
 
 export default function Reader({
-  edition, mm, dd, signedIn, withEdition = null,
-}: { edition: string; mm: number; dd: number; signedIn: boolean; withEdition?: string | null }) {
+  edition, mm, dd, signedIn, withEdition = null, diff = false,
+}: {
+  edition: string; mm: number; dd: number; signedIn: boolean; withEdition?: string | null;
+  /** The comparison shows only the eulogies that differ by ID (`diff=1`, only with `withEdition`). */
+  diff?: boolean;
+}) {
   const t = useTranslations("Reader");
   const format = useFormatter();
   const locale = useLocale();
