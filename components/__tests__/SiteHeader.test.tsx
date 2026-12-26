@@ -4,7 +4,7 @@ import { render, screen } from "@/test/intl";
 const { viewerMock } = vi.hoisted(() => ({ viewerMock: vi.fn() }));
 vi.mock("@/lib/viewer", () => ({ getViewer: viewerMock }));
 vi.mock("@/components/AuthStatus", () => ({ AuthStatus: () => <span>auth</span> }));
-vi.mock("@/i18n/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ replace: vi.fn() }), Link: ({ href, children, ...p }: { href: string | { pathname: string }; children?: React.ReactNode }) => <a href={typeof href === "string" ? href : href.pathname} {...p}>{children}</a> }));
+vi.mock("@/i18n/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ replace: vi.fn() }), Link: ({ href, children, prefetch, ...p }: { href: string | { pathname: string }; children?: React.ReactNode; prefetch?: boolean | null }) => <a href={typeof href === "string" ? href : href.pathname} data-prefetch={prefetch === undefined ? undefined : String(prefetch)} {...p}>{children}</a> }));
 
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -28,6 +28,16 @@ describe("SiteHeader", () => {
     const img = home.querySelector("img");
     expect(img).toHaveAttribute("src", "/app-icons/emblem.svg");
     expect(img).toHaveAttribute("alt", "");
+  });
+
+  it("does not prefetch its links", async () => {
+    // Prefetched on every first visit (twice each), they added 8 requests to a reading's own and brought it near
+    // the site's rate limit (Cloudflare, 20 requests per IP in 10 s): the pages load when followed.
+    viewerMock.mockResolvedValue({ signedIn: true, curator: true });
+    render(await SiteHeader());
+    const links = screen.getAllByRole("link").filter((a) => ["/", "/docs", "/map", "/scalar", "/compare", "/review"].includes(a.getAttribute("href")!));
+    expect(links).toHaveLength(6);
+    for (const a of links) expect(a).toHaveAttribute("data-prefetch", "false");
   });
 
   it("shows Review to curators", async () => {
