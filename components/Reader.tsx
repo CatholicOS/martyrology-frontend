@@ -264,9 +264,9 @@ export default function Reader({
   const go = useCallback(
     (d: Day, direction: Turn = null, focusId: string | null = null) => {
       if (d.mm === mm && d.dd === dd) return; // same URL: Next would not remount, leaving the guard stuck
-      navigate(dayPath(edition, d, withEdition), direction, focusId);
+      navigate(dayPath(edition, d, withEdition, diff), direction, focusId);
     },
-    [navigate, edition, withEdition, mm, dd],
+    [navigate, edition, withEdition, diff, mm, dd],
   );
 
   useEffect(() => {
@@ -404,6 +404,14 @@ export default function Reader({
     return [...others, { id: withEdition, label: meta ? `${titleCase(editionTitle(meta))} ${meta.year}` : withEdition }];
   }, [books, edition, withEdition, editions]);
 
+  // The diff view needs a second edition, and both editions known to be aligned to canonical IDs.
+  const diffAvailable =
+    !!withEdition &&
+    [edition, withEdition].every((id) => {
+      const meta = editions.find((e) => e.edition_id === id);
+      return !!meta && meta.aligned !== false;
+    });
+
   return (
     <div>
       <ReaderBar
@@ -413,20 +421,25 @@ export default function Reader({
         onGo={(d, focusId) => go(d, null, focusId)}
         onSwitch={(id, focusId) => {
           if (id === edition) return;
-          navigate(dayPath(id, day, id === withEdition ? null : withEdition), null, focusId);
+          navigate(dayPath(id, day, id === withEdition ? null : withEdition, diff), null, focusId);
         }}
         compareWith={withEdition}
         compareBooks={compareBooks}
         onCompare={(id, focusId) => {
           if (id === withEdition) return;
-          navigate(dayPath(edition, day, id), null, focusId);
+          // Another second edition keeps the diff view; closing the comparison (null) drops it.
+          navigate(dayPath(edition, day, id, diff), null, focusId);
         }}
         onSwap={() => {
-          if (withEdition) navigate(dayPath(withEdition, day, edition), null, "reader-swap");
+          if (withEdition) navigate(dayPath(withEdition, day, edition, diff), null, "reader-swap");
         }}
         subjects={subjectsNow}
         onFind={(o) => {
-          if (o.day.mm === mm && o.day.dd === dd) setTarget({ id: o.id });
+          // The diff view may hide the eulogy found: going to it leaves that view, on this day as on another.
+          if (diff) {
+            pendingTarget = o.id;
+            navigate(dayPath(edition, o.day, withEdition));
+          } else if (o.day.mm === mm && o.day.dd === dd) setTarget({ id: o.id });
           else {
             pendingTarget = o.id;
             go(o.day);
@@ -437,6 +450,9 @@ export default function Reader({
         markupAvailable={named}
         markup={annotated}
         onMarkup={onAnnotations}
+        diffAvailable={diffAvailable}
+        diff={diff}
+        onDiff={(on) => navigate(dayPath(edition, day, withEdition, on), null, "reader-diff")}
       />
       <div
         className="flex items-stretch gap-2"
@@ -473,6 +489,7 @@ export default function Reader({
               showIds={showIds}
               onMentions={setNamed}
               markup={annotated}
+              diff={diff}
             />
           ) : (
             /* key resets DayView's loading state for each day/edition */

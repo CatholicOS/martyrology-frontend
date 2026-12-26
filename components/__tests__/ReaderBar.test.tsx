@@ -265,3 +265,35 @@ describe("ReaderBar's IDs and notes switch", () => {
     expect(screen.getByRole("switch", { name })).toBeInTheDocument();
   });
 });
+
+describe("ReaderBar's Differences only switch", () => {
+  const ED = "martyrologium_romanum_2004";
+  const EN = "martyrologium_romanum_1914_en_unofficial";
+  const bar = (more: Partial<React.ComponentProps<typeof ReaderBar>> = {}) =>
+    render(<ReaderBar {...props} day={{ mm: 10, dd: 2 }} compareWith={EN} compareBooks={[{ id: EN, label: "Roman Martyrology 1914" }]}
+      markupAvailable={false} markup={false} onMarkup={vi.fn()} {...more} />);
+
+  it("shows the diff switch only when available", () => {
+    const onDiff = vi.fn();
+    const { unmount } = bar({ diffAvailable: true, diff: false, onDiff });
+    const sw = screen.getByRole("switch", { name: "Differences only" });
+    expect(sw.closest("label")).toHaveAttribute("title", "Show only the eulogies one edition prints on this day and the other does not");
+    fireEvent.click(sw);
+    expect(onDiff).toHaveBeenCalledWith(true);
+    unmount();
+    bar({ diffAvailable: false, diff: false, onDiff });
+    expect(screen.queryByRole("switch", { name: "Differences only" })).toBeNull();
+  });
+
+  it("draws the IDs switch on and disabled while the diff view is on", () => {
+    bar({ diffAvailable: true, diff: true, onDiff: vi.fn(), showIds: false });
+    const ids = screen.getByRole("switch", { name: "IDs and notes" });
+    expect(ids).toBeChecked();
+    expect(ids).toBeDisabled();
+  });
+
+  it("links the notes view with diff=1 while the diff view is on", () => {
+    bar({ diffAvailable: true, diff: true, onDiff: vi.fn() });
+    expect(screen.getByRole("link", { name: /notes/i })).toHaveAttribute("href", `/read/${ED}/notes?day=10-02&with=${EN}&diff=1`);
+  });
+});
