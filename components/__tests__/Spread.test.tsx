@@ -12,7 +12,7 @@ vi.mock("@/lib/api", () => {
 
 import styles from "@/components/page.module.css";
 import Spread from "@/components/Spread";
-import { getDay, getElogium } from "@/lib/api";
+import { ApiError, getDay, getElogium } from "@/lib/api";
 import { __resetPlacements } from "@/lib/use-placements";
 import type { DayOut, EditionOut, ElogiumOut } from "@/lib/types";
 
@@ -309,5 +309,17 @@ describe("Spread diff view", () => {
     await waitFor(() => expect(status).toHaveTextContent("Both editions print the same eulogies on this day."));
     expect(status).toBeInTheDocument();
     expect(status).not.toHaveClass("empty:hidden");
+  });
+
+  it("stops saying it is checking when a side cannot be read", async () => {
+    vi.mocked(getDay).mockImplementation(async (edition: string) => {
+      if (edition === A) throw new ApiError(502, "API unreachable");
+      return day(B, [el("mr:x", 2, "Sancti X antiqui.")]);
+    });
+    const { container } = render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
+    await screen.findByRole("button", { name: "Retry" });
+    const status = container.querySelector("[data-diff-status]")!;
+    expect(status).toBeInTheDocument();
+    expect(status).toHaveTextContent(/^$/);
   });
 });

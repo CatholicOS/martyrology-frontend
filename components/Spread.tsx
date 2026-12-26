@@ -148,7 +148,10 @@ export default function Spread({
   // The diff view's live region: mounted, at the same place, from the first render (the days loading) to the
   // outcome, so that only its text changes and the outcome is announced. Empty, and taking no room, when rows are
   // drawn or there is no diff (an unaligned pairing).
-  const diffText = !diff || !aligned ? "" : kept === null ? t("diffChecking") : kept.length === 0 ? t("diffNone") : "";
+  // A side settled locked, without text or failed: there is nothing to check (a retry starts loading again).
+  const settledUnread = [sa, sb].some((x) => x.kind !== "loading" && x.kind !== "ready");
+  const diffText =
+    !diff || !aligned || settledUnread ? "" : kept === null ? t("diffChecking") : kept.length === 0 ? t("diffNone") : "";
   const diffLine = diff ? (
     <p role="status" data-diff-status className={`text-center text-sm text-slate-600 dark:text-slate-400 ${diffText ? "mt-3" : ""}`}>
       {diffText}
