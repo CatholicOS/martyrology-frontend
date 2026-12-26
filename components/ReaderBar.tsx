@@ -189,20 +189,22 @@ export default function ReaderBar({
   return (
     <div className="mb-4 flex flex-col gap-3 px-4 sm:px-0">
       {/* First, like breadcrumbs: the shelf, then the edition's other views, each marked as leading away. */}
+      {/* Not prefetched: on every reading their four requests joined the day's own and tripped the site's rate
+          limit (Cloudflare, 20 requests per IP in 10 s). They load when followed. */}
       <nav aria-label={t("views")} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <Link href="/" className="underline">{t("shelf")}</Link>
-        <Link href={view("notes")} className="underline">
+        <Link href={view("notes")} prefetch={false} className="underline">
           {t("notesLink")}<span aria-hidden> →</span>
         </Link>
-        <Link href={view("places")} className="underline">
+        <Link href={view("places")} prefetch={false} className="underline">
           {t("placesLink")}<span aria-hidden> →</span>
         </Link>
         {hasPersons(edition) && (
           <>
-            <Link href={view("names")} className="underline">
+            <Link href={view("names")} prefetch={false} className="underline">
               {t("namesLink")}<span aria-hidden> →</span>
             </Link>
-            <Link href={view("mentioned")} className="underline">
+            <Link href={view("mentioned")} prefetch={false} className="underline">
               {t("mentionedLink")}<span aria-hidden> →</span>
             </Link>
           </>

@@ -10,6 +10,13 @@ vi.mock("@/lib/api", () => {
   return { getDay: vi.fn(), getElogium: vi.fn(), ApiError };
 });
 
+// The real Link, with its prefetch setting shown as data-prefetch, so tests can see it.
+vi.mock("@/i18n/navigation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/i18n/navigation")>();
+  const Link = (p: React.ComponentProps<typeof actual.Link>) => <actual.Link {...p} data-prefetch={p.prefetch === undefined ? undefined : String(p.prefetch)} />;
+  return { ...actual, Link };
+});
+
 import styles from "@/components/page.module.css";
 import Spread from "@/components/Spread";
 import { ApiError, getDay, getElogium } from "@/lib/api";
@@ -240,6 +247,15 @@ describe("Spread diff view", () => {
       editions: { [B]: { day_printed: "10-05", entry: 3, asterisk: false, unnumbered: false, text: null } } });
     render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} diff />);
     expect(await screen.findByRole("link", { name: /5 October, n\. 3/ })).toHaveAttribute("href", `/en/read/${A}/10/05?with=${B}&diff=1`);
+  });
+
+  it("does not prefetch the other day an elsewhere note links to", async () => {
+    // One link per note: prefetching them all, with the day's own requests, tripped the site's rate limit.
+    serve({ [A]: day(A, [el("mr:w", 2, "Sancti W.")]), [B]: day(B, []) });
+    vi.mocked(getElogium).mockResolvedValue({ id: "mr:w", subject: {}, anchor_day: "10-05", deprecated: false,
+      editions: { [B]: { day_printed: "10-05", entry: 3, asterisk: false, unnumbered: false, text: null } } });
+    render(<Spread a={A} b={B} editions={EDITIONS} mm={10} dd={4} signedIn={false} turn={null} />);
+    expect(await screen.findByRole("link", { name: /5 October, n\. 3/ })).toHaveAttribute("data-prefetch", "false");
   });
 
   it("says when both editions print the same eulogies", async () => {
