@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildRows, gapNote, lcs, type EulogyRow, type Placements, type Row } from "@/lib/parallel";
+import { buildRows, diffRows, gapNote, lcs, type EulogyRow, type Placements, type Row } from "@/lib/parallel";
 import type { ElogiumOut } from "@/lib/types";
 
 const el = (id: string | null, entry: number | null = 1, unnumbered = false): ElogiumOut => ({
@@ -124,5 +124,46 @@ describe("gapNote", () => {
     expect(gapNote(rows, 0, B, {}, DAY)).toBeNull();
     const r = buildRows([el(null)], []);
     expect(gapNote(r, 1, B, {}, DAY)).toBeNull();
+  });
+});
+
+describe("diffRows", () => {
+  const A = "martyrologium_romanum_2004";
+  const at = (day_printed: string) => ({ day_printed, entry: 3, asterisk: false, unnumbered: false, text: null });
+
+  it("keeps nothing when both editions print the same eulogies, in another order, without waiting for placements", () => {
+    expect(diffRows(buildRows([el("x"), el("y")], [el("y"), el("x")]), {}, A, B, DAY)).toEqual([]);
+  });
+
+  it("keeps nothing on a day whose eulogies all pair", () => {
+    expect(diffRows(buildRows([el("x"), el("y")], [el("x"), el("y")]), {}, A, B, DAY)).toEqual([]);
+  });
+
+  it("keeps a eulogy the other edition does not print", () => {
+    const rows = buildRows([el("x"), el("w")], [el("x")]);
+    expect(diffRows(rows, { w: {} }, A, B, DAY)).toEqual([2]);
+  });
+
+  it("keeps a eulogy the other edition prints on another day, on either side", () => {
+    expect(diffRows(buildRows([el("w")], []), { w: { [B]: at("10-05") } }, A, B, DAY)).toEqual([1]);
+    expect(diffRows(buildRows([], [el("w")]), { w: { [A]: at("10-05") } }, A, B, DAY)).toEqual([1]);
+  });
+
+  it("hides a twin: the other edition prints the same eulogy on this day under another ID", () => {
+    const rows = buildRows([el("w")], [el("w2")]);
+    const p: Placements = { w: { [B]: { ...at("10-04"), printedAs: "w2" } }, w2: { [A]: { ...at("10-04"), printedAs: "w" } } };
+    expect(diffRows(rows, p, A, B, DAY)).toEqual([]);
+  });
+
+  it("waits while a one-sided eulogy's placements are not known", () => {
+    expect(diffRows(buildRows([el("w")], []), {}, A, B, DAY)).toBeNull();
+  });
+
+  it("never keeps the titulus or the conclusio", () => {
+    const rows = buildRows([el("w")], [el("v")]);
+    const kept = diffRows(rows, { w: {}, v: {} }, A, B, DAY)!;
+    expect(kept).toEqual([1, 2]);
+    expect(kept).not.toContain(0);
+    expect(kept).not.toContain(rows.length - 1);
   });
 });
