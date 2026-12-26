@@ -310,4 +310,10 @@ describe("ReaderBar's links to the edition's views", () => {
     expect(views.map((a) => a.getAttribute("href")!.split("?")[0].split("/").pop())).toEqual(["notes", "places", "names", "mentioned"]);
     for (const a of views) expect(a).toHaveAttribute("data-prefetch", "false");
   });
+
+  it("does not prefetch the shelf either", () => {
+    render(<ReaderBar {...props} markupAvailable={false} markup={false} onMarkup={vi.fn()} />);
+    const nav = screen.getByRole("navigation", { name: "Shelf, notes and indexes" });
+    expect(within(nav).getAllByRole("link").find((a) => a.getAttribute("href") === "/")).toHaveAttribute("data-prefetch", "false");
+  });
 });
