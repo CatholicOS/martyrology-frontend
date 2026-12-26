@@ -2,7 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@/test/intl";
 
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, className }: { href: string; children?: React.ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
+  Link: ({ href, children, className, prefetch }: { href: string; children?: React.ReactNode; className?: string; prefetch?: boolean | null }) => (
+    <a href={href} className={className} data-prefetch={prefetch === undefined ? undefined : String(prefetch)}>{children}</a>
+  ),
 }));
 
 import ReaderBar from "@/components/ReaderBar";
@@ -295,5 +297,17 @@ describe("ReaderBar's Differences only switch", () => {
   it("links the notes view with diff=1 while the diff view is on", () => {
     bar({ diffAvailable: true, diff: true, onDiff: vi.fn() });
     expect(screen.getByRole("link", { name: /notes/i })).toHaveAttribute("href", `/read/${ED}/notes?day=10-02&with=${EN}&diff=1`);
+  });
+});
+
+describe("ReaderBar's links to the edition's views", () => {
+  // Prefetching the four views on every reading sent their requests with the day's own and tripped the
+  // site's rate limit (20 requests per IP in 10 s): the views load only when followed.
+  it("are not prefetched", () => {
+    render(<ReaderBar {...props} markupAvailable={false} markup={false} onMarkup={vi.fn()} />);
+    const nav = screen.getByRole("navigation", { name: "Shelf, notes and indexes" });
+    const views = within(nav).getAllByRole("link").filter((a) => a.getAttribute("href") !== "/");
+    expect(views.map((a) => a.getAttribute("href")!.split("?")[0].split("/").pop())).toEqual(["notes", "places", "names", "mentioned"]);
+    for (const a of views) expect(a).toHaveAttribute("data-prefetch", "false");
   });
 });

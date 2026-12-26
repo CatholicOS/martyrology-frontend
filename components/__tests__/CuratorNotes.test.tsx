@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@/test/intl";
+// The real Link, with its prefetch setting shown as data-prefetch, so tests can see it.
+vi.mock("@/i18n/navigation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/i18n/navigation")>();
+  const Link = (p: React.ComponentProps<typeof actual.Link>) => <actual.Link {...p} data-prefetch={p.prefetch === undefined ? undefined : String(p.prefetch)} />;
+  return { ...actual, Link };
+});
 import CuratorNotes from "@/components/CuratorNotes";
 
 describe("CuratorNotes", () => {
@@ -14,6 +20,18 @@ describe("CuratorNotes", () => {
     expect(screen.getByRole("link", { name: "mr:0218-sadoth-et-socii" })).toHaveAttribute(
       "href", "/en/read/martyrologium_romanum_2004/02/18#mr:0218-sadoth-et-socii",
     );
+  });
+
+  it("does not prefetch the eulogies its notes link to", () => {
+    // A day's notes can name many eulogies on other days: prefetching them all tripped the site's rate limit.
+    render(
+      <CuratorNotes
+        edition="martyrologium_romanum_1749"
+        notes={[{ id: "mr:0220-eleutherius-et-socii", mark: "†", note: "Probably mr:0218-sadoth-et-socii.",
+          anchor: "note-x", markAnchor: "note-x-mark", at: 0 }]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "mr:0218-sadoth-et-socii" })).toHaveAttribute("data-prefetch", "false");
   });
 
   it("links a Wikidata QID to its item in a new tab", () => {

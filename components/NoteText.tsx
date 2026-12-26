@@ -30,7 +30,8 @@ export default function NoteText({ note, edition }: { note: string; edition: str
         {p.text}
       </a>
     ) : (
-      <Link key={i} href={p.href} className="underline" onClick={sameDayHash}>
+      // Not prefetched: a day's notes can name many eulogies, and prefetching them all tripped the site's rate limit.
+      <Link key={i} href={p.href} prefetch={false} className="underline" onClick={sameDayHash}>
         {p.text}
       </Link>
     ),

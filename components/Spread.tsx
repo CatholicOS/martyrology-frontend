@@ -68,7 +68,8 @@ function Gap({ note, name, href }: { note: GapNote; name: string; href: (d: Day)
       body = (
         <>
           <i>{name}:</i>{" "}
-          <Link href={href(note.day)}>
+          {/* Not prefetched: one link per note, and prefetching them all tripped the site's rate limit. */}
+          <Link href={href(note.day)} prefetch={false}>
             {note.day.dd} {interfaceMonth(format, note.day.mm)}{n(note.entry)} →
           </Link>
         </>
