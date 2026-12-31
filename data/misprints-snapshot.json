@@ -67,10 +67,35 @@
     "intended": "Emilia"
   },
   {
+    "id": "mr:0603-paulus-dong",
+    "edition": "martyrologium_romanum_2004",
+    "printed": "Petri",
+    "intended": "Pauli"
+  },
+  {
+    "id": "mr:0603-paulus-dong",
+    "edition": "martyrologium_romanum_2004_en_unofficial",
+    "printed": "Peter",
+    "intended": "Paul"
+  },
+  {
+    "id": "mr:0603-paulus-dong",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "Pietro",
+    "intended": "Paolo"
+  },
+  {
     "id": "mr:0605-lucas-vu-ba-loan",
     "edition": "martyrologium_romanum_2004_en_unofficial",
     "printed": "Vil",
     "intended": "Vũ"
+  },
+  {
+    "id": "mr:0620-franciscus-pacheco-et-socii",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "footnote": 1,
+    "printed": "Sadmatsu",
+    "intended": "Sadamatsu"
   },
   {
     "id": "mr:0630-vincentius-do-yen",
@@ -85,6 +110,19 @@
     "intended": "in Inghilterra"
   },
   {
+    "id": "mr:0710-emmanuel-ruiz-et-socii",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "footnote": 1,
+    "printed": "Pinzao",
+    "intended": "Pinazo"
+  },
+  {
+    "id": "mr:0726-eduardus-thwing-et-robertus-nutter",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "Twing",
+    "intended": "Thwing"
+  },
+  {
     "id": "mr:0801-adelheidis-mardosewicz-et-socii",
     "edition": "martyrologium_romanum_2004_it_IT",
     "footnote": 1,
@@ -96,6 +134,26 @@
     "edition": "martyrologium_romanum_2004_it_IT",
     "printed": "Inghiltera",
     "intended": "Inghilterra"
+  },
+  {
+    "id": "mr:0901-petrus-rivera-et-socii",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "Múñoz",
+    "intended": "Muñoz"
+  },
+  {
+    "id": "mr:0902-ioannes-maria-du-lau-et-socii",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "footnote": 1,
+    "printed": "Lejardiniere",
+    "intended": "Lejardinier"
+  },
+  {
+    "id": "mr:0902-ioannes-maria-du-lau-et-socii",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "footnote": 1,
+    "printed": "Lemeunierre",
+    "intended": "Lemeunier"
   },
   {
     "id": "mr:0905-teresia-calcuttae",
