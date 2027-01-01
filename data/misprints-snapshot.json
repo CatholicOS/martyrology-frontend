@@ -54,6 +54,12 @@
     "intended": "Atkinson"
   },
   {
+    "id": "mr:0321-martyres-alexandrini",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "nelle chiesa",
+    "intended": "nelle chiese"
+  },
+  {
     "id": "mr:0525-petrus-doan-van-van",
     "edition": "martyrologium_romanum_2004_en_unofficial",
     "printed": "Bdu N9",
@@ -424,5 +430,17 @@
     "edition": "martyrologium_romanum_2004",
     "printed": "monastériii",
     "intended": "monastérii"
+  },
+  {
+    "id": "mr:1219-maria-eva-de-providentia-et-maria-martha-de-iesu",
+    "edition": "martyrologium_romanum_2004",
+    "printed": "Wołowsk",
+    "intended": "Wołowska"
+  },
+  {
+    "id": "mr:1219-maria-eva-de-providentia-et-maria-martha-de-iesu",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "Wołowsk",
+    "intended": "Wołowska"
   }
 ]
