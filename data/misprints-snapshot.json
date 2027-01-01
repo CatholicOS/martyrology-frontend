@@ -240,6 +240,18 @@
     "intended": "commemorazione"
   },
   {
+    "id": "mr:1023-paulus-tong-viet-buong",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "santi",
+    "intended": "san"
+  },
+  {
+    "id": "mr:1023-paulus-tong-viet-buong",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "Buờng",
+    "intended": "Bường"
+  },
+  {
     "id": "mr:1102-ambrosius-agaunensis",
     "edition": "martyrologium_romanum_2004_en_unofficial",
     "printed": "outstanĐing",
@@ -400,6 +412,12 @@
     "edition": "martyrologium_romanum_2004_en_unofficial",
     "printed": "defenĐing",
     "intended": "defending"
+  },
+  {
+    "id": "mr:1128-andreas-tran-van-trong",
+    "edition": "martyrologium_romanum_2004_it_IT",
+    "printed": "Trǒng",
+    "intended": "Trông"
   },
   {
     "id": "mr:1204-adrehildis-cenomanorum",
